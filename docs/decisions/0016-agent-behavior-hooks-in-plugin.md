@@ -2,7 +2,7 @@
 
 - **状態**: 採用 (2026-08-10, Issue [#86](https://github.com/shinyaoguri/claude-plugins/issues/86) の判断。適用範囲は 2026-08-31 に [0021](0021-three-layer-placement.md) 決定 2 が狭めた — プラグインが供給するのは、リポジトリが要求しない支援に限る)。ci-watch のフック自体は 2026-11-29 に [0032](0032-ci-watch-defers-to-auto-fix.md) で撤去した (フックをプラグインで供給するという決定は現行)
 
-- **文脈**: 「push した PR の CI が赤いままセッションを終えられない」フック (ci-watch) を [metaphor](https://github.com/shinyaoguri/metaphor) と metaphor-cli (非公開リポジトリ) の各リポへコピーして実地投入し、機能することを確認した ([metaphor#450](https://github.com/shinyaoguri/metaphor/pull/450) / metaphor-cli#104)。これを個人標準へ採り込むにあたり、配り方が [#86](https://github.com/shinyaoguri/claude-plugins/issues/86) の論点として残った。当初の候補は (1) 各リポへコピー、(2) プロジェクトの `.claude/settings.json` から `${CLAUDE_PLUGIN_ROOT}` を参照、(3) プラグイン同梱 + `repo-bootstrap` が雛形をコピー。
+- **文脈**: 「push した PR の CI が赤いままセッションを終えられない」フック (ci-watch) を [metaphor](https://github.com/shinyaoguri/metaphor) と metaphor-cli (非公開リポジトリ) の各リポへコピーして実地投入し、機能することを確認した ([metaphor#450](https://github.com/shinyaoguri/metaphor/commit/74bde0f9ee21772be1f1469af84ebec634b98be1) (リポジトリのアーカイブで PR 画面が閉じたため、マージコミットへのリンク) / metaphor-cli#104)。これを個人標準へ採り込むにあたり、配り方が [#86](https://github.com/shinyaoguri/claude-plugins/issues/86) の論点として残った。当初の候補は (1) 各リポへコピー、(2) プロジェクトの `.claude/settings.json` から `${CLAUDE_PLUGIN_ROOT}` を参照、(3) プラグイン同梱 + `repo-bootstrap` が雛形をコピー。
 
   検討で分かったこと:
 
