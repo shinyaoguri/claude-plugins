@@ -1,0 +1,17 @@
+{
+  "name": "sv",
+  "description": "指導教員として、学生が開発するリポジトリをレビュー・報告・一部実装する (/sv)。規約そのものもレビューし、物差しは学生向けの軽いものを使い、開発の主導権は学生に残す (教員の PR は常に学生がマージし、フックが教員側のマージを止める)",
+  "version": "0.1.0",
+  "author": {
+    "name": "Shinya Oguri"
+  },
+  "homepage": "https://github.com/shinyaoguri/claude-plugins",
+  "repository": "https://github.com/shinyaoguri/claude-plugins",
+  "license": "MIT",
+  "keywords": [
+    "supervision",
+    "education",
+    "code-review",
+    "student"
+  ]
+}
