@@ -1,11 +1,19 @@
 ---
 name: report-issue
-description: "作業中に気付いた本題以外のバグ・ドキュメント不備・改善アイデアを、その場で直さず適切なリポジトリへ Issue 起票する (作業中のリポ / repo-standards プラグイン / 個人標準そのもの)。Use when noticing an unrelated bug, doc gap, or improvement idea while working, when filing an issue with gh, or when a repo-standards skill or bundled script fails or its instructions don't match reality."
+description: "作業中に気付いた本題以外のバグ・ドキュメント不備・改善アイデアを、その場で直さず適切なリポジトリへ Issue 起票する (作業中のリポ / repo-standards プラグイン / 個人標準そのもの)。Use when noticing an unrelated bug, doc gap, or improvement idea while working, when filing an issue with gh, or when a repo-standards skill or bundled script fails or its instructions don't match reality. When the current repository's CLAUDE.md / AGENTS.md defines what to fix in the same PR or how to file issues, that convention wins."
 argument-hint: "[気付き・問題の内容]"
 allowed-tools: "Bash(gh issue list:*), Bash(gh repo view:*), Bash(gh label list:*)"
 ---
 
 「気付きは Issue へ」文化の実行支援。本題以外のバグ・ドキュメント不備・改善アイデアを、その場で直さずに起票して本題へ戻る。**完璧な報告より気軽な報告を優先する** — 原因が分からなくても、確信が持てなくても、状況をそのまま書けばよい。内容: `$ARGUMENTS`
+
+## リポジトリの規約が先に立つ
+
+起票の前に、作業中のリポジトリの `CLAUDE.md` / `AGENTS.md` と `.claude/skills/` を見る。`CLAUDE.md` が `@AGENTS.md` の 1 行だけなら、AGENTS.md の方を読む。
+
+- 規約が「同じ PR で閉じる範囲」を定めていれば、その範囲は規約どおりに扱う (例: 同じ根の兄弟は、起票してその PR で閉じる)。**このスキルが扱うのは、その範囲の外**である
+- 規約が起票の骨格 (起票用のスクリプト・本文の見出し・必須のラベル・投稿の手順) を定めていれば、下の手順 3〜5 の代わりにそれを使う
+- どちらも無ければ、以下の既定どおりに進める
 
 ## 手順
 
@@ -44,4 +52,4 @@ allowed-tools: "Bash(gh issue list:*), Bash(gh repo view:*), Bash(gh label list:
    - 秘密情報・実データを貼らない。パス・ID などの参照に置き換える
 
 6. **見た目・動き・GUI が絡む事象なら視覚証跡を貼る**。修正 PR に証跡を求めるリポジトリでも、**「壊れている絵」を撮れるのは起票の時点だけ**で、直った絵しか残らなくなる。動きが分からないと正誤を判定できないものは静止画に加えてアニメーション WebP も併載する (判断基準と Gyazo への上げ方は gyazo-capture スキルが正本。リポジトリに画像をコミットしない)。撮れないときは撮れない理由を 1 行書いて起票する (**証跡が無いことを起票しない理由にしない**)。
-7. 起票した URL を報告し、**本題の作業に戻る** (その場で直さない)。
+7. 起票した URL を報告し、**本題の作業に戻る**。リポジトリの規約が同じ PR で直すと定める範囲を除き、その場で直さない。

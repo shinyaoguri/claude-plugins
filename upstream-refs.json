@@ -9,5 +9,9 @@
     "tasks/claude.yml",
     "tasks/git.yml",
     "playbook_sillicon_mac.yml"
+  ],
+  "mokume-metal/mokume": [
+    "scripts/ready-queue.sh",
+    ".claude/skills/visual-evidence"
   ]
 }
