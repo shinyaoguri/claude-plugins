@@ -19,6 +19,17 @@
         "dotfiles",
         "gyazo"
       ]
+    },
+    {
+      "name": "sv",
+      "source": "./plugins/sv",
+      "description": "指導教員として、学生が開発するリポジトリをレビュー・報告・一部実装する (/sv)。規約そのものもレビューし、物差しは学生向けの軽いものを使い、開発の主導権は学生に残す。",
+      "keywords": [
+        "supervision",
+        "education",
+        "code-review",
+        "student"
+      ]
     }
   ]
 }

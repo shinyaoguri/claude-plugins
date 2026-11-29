@@ -46,6 +46,7 @@
 | [0032](0032-ci-watch-defers-to-auto-fix.md) | push した PR の CI の見届けは Auto-fix に任せ、ci-watch フックを撤去する |
 | [0017](0017-approval-at-the-plan.md) | 人間の承認はプラン 1 点へ集約する (plan-gate / plan-pass) |
 | [0031](0031-model-tier-routing.md) | セッションのモデルの格を機械で判定し、引き受けるタスクと判断の出口を変える (plan-pass は格で自動承認を絞る) |
+| [0033](0033-sv-supervision.md) | 学生リポの指導は別プラグイン sv にし、規約もレビューし、物差しは学生向けに軽く、教員の PR は常に学生がマージする (フックで強制) |
 | [0018](0018-provable-branch-deletion.md) | プラグインによるブランチの自動削除は「失われないと証明できる範囲」= 既定ブランチの祖先に限る ([gone] は 0030 で gone-clean へ) |
 
 ### 一部廃止・置換済み (経緯を辿るとき用)
