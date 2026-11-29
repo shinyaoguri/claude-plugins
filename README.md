@@ -6,7 +6,7 @@
 
 | プラグイン | 対象 | 内容 |
 |---|---|---|
-| [repo-standards](plugins/repo-standards) | 自分の全リポジトリと各マシン | 個人の開発運用標準 (同梱の repo-standards.json が正本、[ADR 0022](docs/decisions/0022-repo-standards-bundled.md)) — リポジトリ構成・GitHub 設定・マシン環境の監査と雛形生成、作業の記録 (Issue・PR へのスクショ添付・気付きの起票) の作法、`/repo-audit` `/repo-audit-min` `/repo-audit-fix` `/env-doctor` `/repo-bootstrap` `/gyazo-capture` `/report-issue` `/next-task` (skill 8)、push した PR の CI が赤いまま終わらせない見届けと、合意なしに実装が広がるのを止めるプランゲート (hook 7、[ADR 0016](docs/decisions/0016-agent-behavior-hooks-in-plugin.md) / [0017](docs/decisions/0017-approval-at-the-plan.md)) |
+| [repo-standards](plugins/repo-standards) | 自分の全リポジトリと各マシン | 個人の開発運用標準 (同梱の repo-standards.json が正本、[ADR 0022](docs/decisions/0022-repo-standards-bundled.md)) — リポジトリ構成・GitHub 設定・マシン環境の監査と雛形生成、作業の記録 (Issue・PR へのスクショ添付・気付きの起票) の作法、`/repo-audit` `/repo-audit-min` `/repo-audit-fix` `/env-doctor` `/repo-bootstrap` `/gyazo-capture` `/report-issue` `/next-task` (skill 8)、合意なしに実装が広がるのを止めるプランゲートと、別 worktree への書き込みを止めるガードなど (hook 7、[ADR 0016](docs/decisions/0016-agent-behavior-hooks-in-plugin.md) / [0017](docs/decisions/0017-approval-at-the-plan.md))。push した PR の CI の見届けはデスクトップアプリの Auto-fix に任せる ([ADR 0032](docs/decisions/0032-ci-watch-defers-to-auto-fix.md)) |
 
 個人標準の正本 (repo-standards.json) と、それを判定するスクリプト・フックを同梱している ([ADR 0022](docs/decisions/0022-repo-standards-bundled.md))。上流に正典があるもの (対象リポジトリの CLAUDE.md ほか) は内容を複製せず、場所と読み方だけを書く ([ADR 0001](docs/decisions/0001-thin-router.md))。
 
