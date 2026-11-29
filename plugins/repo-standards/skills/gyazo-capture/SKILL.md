@@ -1,8 +1,16 @@
 ---
 name: gyazo-capture
-description: "GUI を伴う作業 (画面・見た目・動き・操作手順) を Issue・PR に記録するとき、スクリーンショットやアニメーション WebP を Gyazo にアップロードして URL を得る (リポジトリに画像をコミットしないため)。ドキュメント本文に載り続ける画像の作法 (台帳・追記型・鮮度検査) と、証跡を CI で回す形も扱う。Use when a screenshot, animated WebP or GIF, or other visual evidence needs to be attached to a GitHub issue or pull request, when README or docs embed images, when setting up CI that captures or requires visual evidence, or when Gyazo is down (upload returns 5xx, returned URLs are 404) and the evidence has to go to GitHub attachments instead."
+description: "GUI を伴う作業 (画面・見た目・動き・操作手順) を Issue・PR に記録するとき、スクリーンショットやアニメーション WebP を Gyazo にアップロードして URL を得る (リポジトリに画像をコミットしないため)。ドキュメント本文に載り続ける画像の作法 (台帳・追記型・鮮度検査) と、証跡を CI で回す形も扱う。Use when a screenshot, animated WebP or GIF, or other visual evidence needs to be attached to a GitHub issue or pull request, when README or docs embed images, when setting up CI that captures or requires visual evidence, or when Gyazo is down (upload returns 5xx, returned URLs are 404) and the evidence has to go to GitHub attachments instead. Do not use when the current repository ships its own visual-evidence skill under .claude/skills/ — use that one."
 allowed-tools: "mcp__gyazo-mac__gyazo_list_capturable_windows, mcp__gyazo-mac__gyazo_get_captured_image"
 ---
+
+## リポジトリの規約が先に立つ
+
+撮る前に、作業中のリポジトリの `CLAUDE.md` / `AGENTS.md` と `.claude/skills/` を見る。`CLAUDE.md` が `@AGENTS.md` の 1 行だけなら、AGENTS.md の方を読む。
+
+- **自前の証跡スキルがあれば、そちらを使う** (例: mokume の `.claude/skills/visual-evidence/`)。このスキルは使わない
+- 規約が上げ先・形式・必須の証跡・Gyazo が落ちたときの退避先を定めていれば、そちらに従う。このスキルは、規約が定めていない部分だけを補う
+- どちらも無ければ、以下の既定どおりに進める
 
 ## 何を載せるか
 

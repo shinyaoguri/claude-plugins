@@ -5,7 +5,17 @@ argument-hint: "[方向性やリポジトリの指定 (任意)]"
 allowed-tools: "Bash(bash ${CLAUDE_PLUGIN_ROOT}/scripts/rs-inflight.sh:*), Bash(gh issue list:*), Bash(gh issue view:*), Bash(gh pr list:*), Bash(gh pr view:*), Bash(gh label list:*), Bash(git worktree list:*), Bash(git log:*)"
 ---
 
-同じリポジトリで複数のセッションが並行するので、**次のタスクは「空いている作業」から選ぶ**。着手印の規約 (`status: in progress` を付ける・外す) の正本は `~/.setup/claude/CLAUDE.md` の「ソフトウェア開発」節で、ここはその実行手順。ユーザーの指定: `$ARGUMENTS`
+同じリポジトリで複数のセッションが並行するので、**次のタスクは「空いている作業」から選ぶ**。着手印 (`status: in progress` を付ける・外す) の手順は、このスキルが正本である。ユーザーの指定: `$ARGUMENTS`
+
+## リポジトリの規約が先に立つ
+
+手順 1 の前に、作業中のリポジトリの `CLAUDE.md` / `AGENTS.md` と `.claude/skills/` を見る。`CLAUDE.md` が `@AGENTS.md` の 1 行だけなら、AGENTS.md の方を読む。次の 3 つを規約が定めていれば、そちらが先に立つ。
+
+- **着手できる Issue の判定** (判定スクリプト・必須ラベル。例: mokume の `scripts/ready-queue.sh` の `ready` 行、`verify: triaged`) → 手順 3 で使う
+- **着手印の付け方・外し方** (このスキルの `status: in progress` と違う印) → 手順 5 と 8 で使う
+- **Issue の閉じ方・コメントの投稿手順** (投稿用のスクリプトなど) → 手順 6 で使う
+
+規約が定めていない部分は、以下の既定どおりに進める。
 
 ## 手順
 
@@ -25,7 +35,9 @@ allowed-tools: "Bash(bash ${CLAUDE_PLUGIN_ROOT}/scripts/rs-inflight.sh:*), Bash(
    | `sources.sessions: false` | セッション置き場が無い (別マシン・将来の版) | worktree と PR だけで判断する。best-effort なのでここは止まらない |
    | `label_exists: false` | 着手印ラベルが未作成 | 手順 5 で作る。**「着手中の Issue が無い」ではない** |
 
-3. 候補を集める。`gh issue list --state open --json number,title,labels,url --limit 50` を引き、次を落とす:
+3. 候補を集める。**リポジトリの規約が着手できる Issue の判定を持つなら、その出力を候補の正本にする**。下の `gh issue list` の集め方は使わず、規約が着手可としない Issue は、格に関係なく候補にしない。ただし、着手印と in-flight PR による除外 (下の 2 点) と手順 4 は、続けて適用する。
+
+   判定が無ければ、`gh issue list --state open --json number,title,labels,url --limit 50` を引く。どちらの場合も、次を落とす:
 
    - `kind: "issue"` で返ってきたもの (着手印が付いている = 他セッションが持っている)
    - in-flight PR (`kind: "pr"`) がタイトル・本文で参照している Issue 番号
@@ -38,7 +50,7 @@ allowed-tools: "Bash(bash ${CLAUDE_PLUGIN_ROOT}/scripts/rs-inflight.sh:*), Bash(
    - **直列の依存がある** — 同じ Epic・親 Issue の鎖にあり、先行 PR がまだマージされていない
    - **同じ領域で他セッションが動いている** — `kind: "session"` に同じ `project` の行があり、その `branch` / `title` が同じ領域を指している
    - **in-flight PR がすでに 3 本ある** — 合流点が渋滞する。着手せず本数を伝えて、どれかのマージを待つかユーザーに判断を返す
-   - **このセッションの格に合わない** — SessionStart で `[repo-standards] … 格は「中」/「低」` と伝えられていたら、その「自分で決めない」に当たる候補を落とす。中は Issue Type が `Design` のもの・未トリアージのもの、低は機械的に済まないもの全部。落とした候補は「上位のモデルのセッション向け」と理由に書く (格の判定は `hooks/scripts/model-tier.sh`、ADR 0031)
+   - **このセッションの格に合わない** — SessionStart で `[repo-standards] … 格は「中」/「低」` と伝えられていたら、その「自分で決めない」に当たる候補を落とす。中は Issue Type が `Design` のもの・未トリアージのもの、低は機械的に済まないもの全部。リポジトリの判定を候補の正本にしていれば、未トリアージのものはその時点で落ちている。落とした候補は「上位のモデルのセッション向け」と理由に書く (格の判定は `hooks/scripts/model-tier.sh`、ADR 0031)
 
    ここで見ているのはタイトルとラベルだけなので、**「重ならない」ことしか分からない**。その Issue の中身が今も事実かは手順 6 で確かめる。
 
@@ -64,7 +76,7 @@ allowed-tools: "Bash(bash ${CLAUDE_PLUGIN_ROOT}/scripts/rs-inflight.sh:*), Bash(
       - **参照が実在するか** — 本文が挙げるファイル・スクリプト・ADR・設定キーが現行にあるか (改名・削除されていないか)
       - **後続コメントで前提が変わっていないか** — 起票後の議論で方針が覆っていないか
 
-   3. **確認結果を Issue へコメントする**。下の 3 分岐のどれに進む場合も、**判断より先に必ず残す** — 次のセッションが同じ確認を繰り返さないための記録。書くもの: 確かめたこと (実行したコマンド・読んだファイル) / 現行での成否 / 下した判断とその理由。
+   3. **確認結果を Issue へコメントする**。コメントの投稿と Issue の閉じ方は、リポジトリの規約に手順 (投稿用のスクリプトなど) があればそれを経る。下の `gh issue close` は、規約が何も定めていないときの既定である。下の 3 分岐のどれに進む場合も、**判断より先に必ず残す** — 次のセッションが同じ確認を繰り返さないための記録。書くもの: 確かめたこと (実行したコマンド・読んだファイル) / 現行での成否 / 下した判断とその理由。
 
    4. **判断して分岐する**:
 
