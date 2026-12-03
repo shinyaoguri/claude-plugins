@@ -137,10 +137,70 @@ decision src/a.txt >/dev/null
 decision src/b.txt >/dev/null
 check "RS_PLAN_GATE=0 なら黙る (逃げ道)" pass "$(RS_PLAN_GATE=0 decision src/c.txt)"
 
+# (b) deny した試行は台帳に積まない (#123)。積むと並行レーンの空振りで一覧が膨らむ
+ledger_lines() { wc -l < "$gate_dir/sess1.files" | tr -d ' '; }
+reset
+decision src/a.txt >/dev/null
+decision src/b.txt >/dev/null
+decision src/c.txt >/dev/null
+decision src/d.txt >/dev/null
+check "deny した試行は台帳に積まない" 2 "$(ledger_lines)"
+check "  台帳に積まなくても、新しいファイルは止め続ける" deny "$(decision src/e.txt)"
+check "  差し戻し文には今回の対象を並べる" 0 "$(reason src/f.txt | grep -q 'src/f.txt'; echo $?)"
+check "  差し戻し文に、過去に deny した試行は並べない" 1 "$(reason src/f.txt | grep -q 'src/c.txt'; echo $?)"
+check "  通した編集の再編集は広がりではないので素通し" pass "$(decision src/a.txt)"
+
+# (c) サブエージェントの中で止まったときの文面 (#123)
+run_gate_sub() {
+  printf '{"session_id":"sess1","agent_id":"agent-1","agent_type":"general-purpose","cwd":"%s","permission_mode":"default","tool_input":{"file_path":"%s"}}' \
+    "$repo" "$1" | bash "$gate_hook" 2>"$sandbox/err"
+}
+reset
+decision src/a.txt >/dev/null
+decision src/b.txt >/dev/null
+sub_out=$(run_gate_sub src/c.txt)
+check "サブエージェントの中でも 3 ファイル目で止める" deny \
+  "$(printf '%s' "$sub_out" | jq -r '.hookSpecificOutput.permissionDecision')"
+sub_reason=$(printf '%s' "$sub_out" | jq -r '.hookSpecificOutput.permissionDecisionReason')
+check "  自分では解除できず親へ報告することを伝える" 0 "$(printf '%s' "$sub_reason" | grep -q '親へ報告'; echo $?)"
+check "  EnterPlanMode を出すよう指示しない (サブエージェントには無い)" 1 \
+  "$(printf '%s' "$sub_reason" | grep -q 'EnterPlanMode でプラン'; echo $?)"
+check "  (対照) agent_id が無ければ従来の文面" 1 "$(reason src/c.txt | grep -q '親へ報告'; echo $?)"
+
 # git 管理外のディレクトリから呼ばれても落ちない (全プロジェクトで動くため。境界値)
 printf '{"session_id":"sess1","cwd":"%s","permission_mode":"default","tool_input":{"file_path":"x.md"}}' \
   "$sandbox/outside" | bash "$gate_hook" >/dev/null 2>&1
 check "git リポでなくても落ちない" 0 $?
+
+echo
+echo "plan-gate.sh (PreToolUse(Agent): worktree で実装させる前にプランを通す、#123):"
+
+# run_agent <isolation> [permission_mode] — Agent ツールの起動を再現する。isolation が空なら載せない
+run_agent() {
+  local iso=""
+  [ -n "$1" ] && iso=$(printf ',"isolation":"%s"' "$1")
+  printf '{"session_id":"sess1","cwd":"%s","permission_mode":"%s","tool_name":"Agent","tool_input":{"description":"lane","prompt":"do it","subagent_type":"general-purpose"%s}}' \
+    "$repo" "${2:-default}" "$iso" | bash "$gate_hook" 2>"$sandbox/err"
+}
+agent_decision() {
+  local out
+  out=$(run_agent "$@")
+  if [ -z "$out" ]; then echo pass; else printf '%s' "$out" | jq -r '.hookSpecificOutput.permissionDecision'; fi
+}
+
+reset
+check "承認印が無いまま worktree で起こすと止める" deny "$(agent_decision worktree)"
+agent_reason=$(run_agent worktree | jq -r '.hookSpecificOutput.permissionDecisionReason')
+check "  先にプランを通すよう伝える" 0 "$(printf '%s' "$agent_reason" | grep -q 'EnterPlanMode'; echo $?)"
+check "  印の置き場を文面に出す" 0 "$(printf '%s' "$agent_reason" | grep -q "$approved_dir/sess1.approved"; echo $?)"
+check "  Agent の判定では台帳を作らない" absent "$([ -e "$gate_dir/sess1.files" ] && echo present || echo absent)"
+check "isolation なし (調査用) は止めない" pass "$(agent_decision '')"
+check "isolation が worktree 以外は止めない" pass "$(agent_decision remote)"
+check "plan モード中は止めない" pass "$(agent_decision worktree plan)"
+check "RS_PLAN_GATE=0 なら止めない" pass "$(RS_PLAN_GATE=0 agent_decision worktree)"
+mkdir -p "$approved_dir"
+: > "$approved_dir/sess1.approved"
+check "承認印があれば worktree で起こせる" pass "$(agent_decision worktree)"
 
 echo
 echo "plan-gate-mark.sh (PostToolUse: プラン承認で印を置く):"
