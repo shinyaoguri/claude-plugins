@@ -38,7 +38,7 @@
 | 層 | 実行 | 正本 |
 |---|---|---|
 | PR CI | validate + 整合性 + 非推奨パターン + version bump + スクリプトの判定テスト | [.github/workflows/ci.yml](.github/workflows/ci.yml) |
-| 週次 | 上流参照の実在 + setup の意図の台帳との突き合わせ (フック・スキルが台帳に載っているか。ADR [0027](docs/decisions/0027-intents-ledger-cross-repo-coverage.md)) + リンク切れ → Issue 起票 | [.github/workflows/freshness.yml](.github/workflows/freshness.yml) |
+| 週次 | 上流参照の実在 + setup の意図の台帳との突き合わせ (フック・スキルが台帳に載っているか。ADR [0027](docs/decisions/0027-intents-ledger-cross-repo-coverage.md)) + 開発中のリポからの取り込み台帳の遅れ ([harvest-ledger.json](harvest-ledger.json)。読んで進めるのは `.claude/skills/harvest/`。ADR [0034](docs/decisions/0034-harvest-from-working-repos.md)) + リンク切れ → Issue 起票 | [.github/workflows/freshness.yml](.github/workflows/freshness.yml) |
 | 週次 | GitHub Actions の更新 (patch/minor は CI green で自動マージ、major は `manual-review` ラベル) | [.github/workflows/dependabot-auto-merge.yml](.github/workflows/dependabot-auto-merge.yml) (ADR [0005](docs/decisions/0005-dependabot-auto-merge.md)) |
 | 180 日ごと | 標準の項目が設置先で使われているかの再測定 (`scripts/measure-standards-usage.sh`。根拠の期限切れが PR CI を落とすので、再測定しないと次の PR が通らない) | 正本の `evidence` (ADR [0029](docs/decisions/0029-measure-what-the-standard-installs.md)) |
 
