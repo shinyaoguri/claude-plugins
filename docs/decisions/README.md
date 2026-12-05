@@ -24,6 +24,7 @@
 | [0027](0027-intents-ledger-cross-repo-coverage.md) | 手段の存在理由は setup の意図の台帳に持ち、突き合わせは週次で見る |
 | [0028](0028-detection-needs-closure.md) | 検知の層は「閉じる輪」を持つものだけを置く |
 | [0029](0029-measure-what-the-standard-installs.md) | 標準の有用性は「設置させたものが使われているか」で測り、180 日の期限で再測定を強制する |
+| [0034](0034-harvest-from-working-repos.md) | 開発中のリポで育った知見は、読んだ位置を台帳に持って週次で遅れを検知し、台帳を進める PR で取り込む |
 
 ### repo-standards プラグインの設計記録 (現行)
 

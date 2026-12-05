@@ -1,0 +1,59 @@
+{
+  "$comment": "開発中のリポジトリで育った知見の取り込み台帳 (ADR 0034)。読んだ位置を reviewed_against に持ち、週次の scripts/check-harvest.sh が遅れを検知する。進めるのは .claude/skills/harvest/ の見直しの PR だけ",
+  "grace_days": 30,
+  "sources": {
+    "mokume-metal/mokume": {
+      "watch": [
+        "docs/decisions/",
+        ".claude/skills/",
+        "AGENTS.md",
+        "CLAUDE.md"
+      ],
+      "reviewed_against": "63ce674562e1ca2f6552298ed4966f2bb26ffa76",
+      "reviewed_at": "2026-12-05",
+      "review": "https://github.com/shinyaoguri/claude-plugins/issues/233"
+    },
+    "shinyaoguri/dropcaster": {
+      "watch": [
+        "docs/decisions/",
+        ".claude/skills/",
+        "AGENTS.md",
+        "CLAUDE.md"
+      ],
+      "reviewed_against": "aae5b945cc9eb00f178962a48f7e5d02086e7aff",
+      "reviewed_at": "2026-12-05",
+      "review": "https://github.com/shinyaoguri/claude-plugins/issues/233"
+    },
+    "shinyaoguri/typedcode": {
+      "watch": [
+        "docs/decisions/",
+        ".claude/skills/",
+        "AGENTS.md",
+        "CLAUDE.md"
+      ],
+      "reviewed_against": "dad39b95cda795e4728db153e767ed212a314ec7",
+      "reviewed_at": "2026-12-05",
+      "review": "https://github.com/shinyaoguri/claude-plugins/issues/233"
+    }
+  },
+  "decisions": [
+    {
+      "subject": "skill:bug-refute",
+      "verdict": "pending",
+      "ref": "#234",
+      "note": "mokume と dropcaster にコピーがあり分岐している"
+    },
+    {
+      "subject": "skill:stock-triage",
+      "verdict": "pending",
+      "ref": "#234",
+      "note": "mokume と dropcaster にコピーがあり分岐している"
+    },
+    {
+      "subject": "skill:visual-evidence",
+      "verdict": "pending",
+      "ref": "#234",
+      "note": "mokume と dropcaster にコピーがあり分岐している。gyazo-capture と役目が重なる (#205)"
+    }
+  ]
+}
