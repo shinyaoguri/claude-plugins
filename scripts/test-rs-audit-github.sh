@@ -222,7 +222,7 @@ assert_eq warn "$(jq -r 'select(.id == "gh-linear-history") | .status' <<<"$out"
 echo
 echo "ruleset のマッチング (has_rule が拾う条件):"
 
-# mk_ruleset_dir <ディレクトリ名> <enforcement> <conditions.ref_name.include の JSON 配列>
+# mk_ruleset_dir <ディレクトリ名> <enforcement> <include の JSON 配列> [exclude の JSON 配列]
 # → 守りのルールを一式持つ ruleset だけがある fake 応答ディレクトリを作り、パスを返す
 mk_ruleset_dir() {
   local d="$tmp/gh-$1"
@@ -230,9 +230,9 @@ mk_ruleset_dir() {
   cp "$gh_dir/repos_tester_dummy.json" "$d/"
   jq -cn --arg e "$2" '[{ id: 1, name: "main-protection", enforcement: $e }]' \
     > "$d/repos_tester_dummy_rulesets.json"
-  jq -n --arg e "$2" --argjson inc "$3" '{
+  jq -n --arg e "$2" --argjson inc "$3" --argjson exc "${4:-[]}" '{
     id: 1, name: "main-protection", target: "branch", enforcement: $e,
-    conditions: { ref_name: { include: $inc, exclude: [] } },
+    conditions: { ref_name: { include: $inc, exclude: $exc } },
     rules: [
       { type: "deletion" }, { type: "non_fast_forward" }, { type: "required_status_checks" },
       { type: "required_signatures" }, { type: "required_linear_history" }
@@ -268,6 +268,18 @@ assert_ruleset ng warn "enforcement が evaluate の ruleset は数えない" \
 # default branch を対象にしていない ruleset を根拠にしない
 assert_ruleset ng warn "別ブランチ対象の ruleset は数えない" \
   "$(mk_ruleset_dir other active '["refs/heads/release/*"]')"
+
+# ~ALL は全ブランチ (既定ブランチを含む)。署名必須を全ブランチへ掛ける形で使われる
+assert_ruleset ok ok "~ALL 指定の active ruleset" \
+  "$(mk_ruleset_dir all active '["~ALL"]')"
+
+# fnmatch の glob が既定ブランチに当たる
+assert_ruleset ok ok "refs/heads/ma* が既定ブランチに当たる" \
+  "$(mk_ruleset_dir glob active '["refs/heads/ma*"]')"
+
+# include に当たっても exclude で外されていれば数えない
+assert_ruleset ng warn "~ALL でも exclude で既定ブランチを外していれば数えない" \
+  "$(mk_ruleset_dir excluded active '["~ALL"]' '["refs/heads/main"]')"
 
 echo
 echo "前提不足時の skip_all:"

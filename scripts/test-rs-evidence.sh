@@ -201,6 +201,27 @@ n=$(grep -c '^### ' <<<"$out")
   || fail "ブロック数が想定外 → $n"
 
 echo
+echo "CLAUDE.md の @ 取り込み (本文を AGENTS.md に置くリポ):"
+
+dir=$(mk_repo claude-import bash -c '
+  printf "@AGENTS.md\n@../outside.md\n@missing.md\n" > CLAUDE.md
+  printf "# 規約\nIMPORTED-BODY-MARKER\n" > AGENTS.md
+  git add -A && git commit -q -m init') || exit 1
+echo "OUTSIDE-MARKER" > "$tmp/outside.md"
+out=$(run "$dir" claude-md-quality)
+grep -q 'IMPORTED-BODY-MARKER' <<<"$out" \
+  && ok "@AGENTS.md の本文が材料に出る" || fail "取り込み先の本文が出ていない: $out"
+grep -q '取り込み先: AGENTS.md' <<<"$out" \
+  && ok "取り込み先には見出しを付ける" || fail "取り込み先の見出しが無い"
+grep -q 'OUTSIDE-MARKER' <<<"$out" \
+  && fail "リポの外 (@../) を読みに行っている" || ok "リポの外は読まない"
+grep -q '取り込み先: missing.md' <<<"$out" \
+  && fail "存在しないファイルに見出しを出している" || ok "存在しない取り込み先は出さない"
+out=$(run "$dir" --intent)
+grep -q 'IMPORTED-BODY-MARKER' <<<"$out" \
+  && ok "--intent にも取り込み先の本文が出る" || fail "--intent に取り込み先が出ていない"
+
+echo
 echo "--intent: 設計意図の材料 (項目共通)"
 
 dir=$(mk_repo intent bash -c '

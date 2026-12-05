@@ -128,6 +128,13 @@ builtin_changelog_exists() {
   for p in CHANGELOG.md CHANGELOG docs/CHANGELOG.md; do
     [ -f "$p" ] && { echo ok; return; }
   done
+  # 断片方式 (towncrier / scriv の慣習): 変更ごとに changelog.d/ へ 1 ファイル置き、リリース時に
+  # 集めてリリースノートにする。書き方の説明 (README) と隠しファイルは断片に数えず、追跡下のものだけ見る。
+  # 数えてから比べる — grep -q で早く抜けると、断片が多いとき前段が SIGPIPE で落ち、pipefail の
+  # 下では「無い」と判定される
+  local n
+  n=$(git ls-files -- changelog.d | grep -cvE '^changelog\.d/(README(\.[^/]*)?|\.[^/]*)$') || true
+  [ "${n:-0}" -gt 0 ] && { echo ok; return; }
   echo fail
 }
 

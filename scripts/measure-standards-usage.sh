@@ -129,7 +129,9 @@ probe_dependabot_config() {
 
 probe_changelog_exists() {
   local p rel last
+  # 断片方式 (changelog.d/) はディレクトリごと見る (builtin_changelog_exists と同じ範囲)
   p=$(first_in_tree '^(docs/)?CHANGELOG(\.md)?$') || true
+  [ -n "$p" ] || { grep -qE '^changelog\.d/' <<<"$tree" && p=changelog.d; }
   [ -n "$p" ] || { echo none; return; }
   # リリースしないリポは監査でも対象外 (builtin_changelog_exists が skip にする)
   rel=$(gh api "repos/$1/releases/latest" --jq '.published_at' 2>/dev/null) || { echo none; return; }
