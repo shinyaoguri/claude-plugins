@@ -260,6 +260,23 @@ assert blocked ".gitignore が無い → gitignore-exists 待ち" true
 check_id=changelog-exists
 assert skip "タグが無いリポの CHANGELOG は skip のまま" true
 
+# changelog.d/ の断片方式 (towncrier / scriv の慣習。リリース時に断片を集めてリリースノートにする)
+assert ok "タグあり + changelog.d/ に断片がある" \
+  bash -c 'git -c tag.gpgSign=false tag v0.1.0 && mkdir -p changelog.d && echo "- x" > changelog.d/1.feature.md && git add -A'
+
+# 断片が溜まったリポ (実例は数千件)。早く抜ける grep -q を pipefail の下でつなぐと、前段が
+# SIGPIPE で落ちて「無い」と判定される — 1 件だけのケースでは再現しないので件数で縛る
+assert ok "タグあり + changelog.d/ に断片が 5000 件" \
+  bash -c 'git -c tag.gpgSign=false tag v0.1.0 && mkdir -p changelog.d && cd changelog.d && seq 1 5000 | sed "s/$/.feature.md/" | xargs touch && cd .. && git add -A'
+
+# 境界値: 書き方の説明 (README) だけでは断片が 1 つも無い
+assert warn "タグあり + changelog.d/ に README しか無い" \
+  bash -c 'git -c tag.gpgSign=false tag v0.1.0 && mkdir -p changelog.d && echo "# 書き方" > changelog.d/README.md && git add -A'
+
+# 境界値: 追跡されていない断片は数えない (手元のゴミで ok にしない)
+assert warn "タグあり + 未追跡の断片だけ" \
+  bash -c 'git -c tag.gpgSign=false tag v0.1.0 && mkdir -p changelog.d && echo "- x" > changelog.d/1.feature.md'
+
 # 保留の行は前提の id を detail に持ち、fix は持たない (当てる先は前提側の項目にある)
 blocked_dir="$tmp/blocked-detail"
 mkdir -p "$blocked_dir"

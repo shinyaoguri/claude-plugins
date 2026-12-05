@@ -138,11 +138,26 @@ evidence_docs_images_external() {
   git ls-files | grep -iE '\.(png|jpe?g|gif|webp|svg)$' | head -20 | sed 's/^/  /'
 }
 
+# CLAUDE.md の行頭の @<パス> (Claude Code の取り込み) が指す先を、1 段だけ出す。
+# 本文を AGENTS.md に置き、CLAUDE.md は `@AGENTS.md` の 1 行だけというリポがあり、CLAUDE.md
+# だけを渡すと判定側は空の規約を見ることになる。リポの外 (絶対パス・..・~) は読まない —
+# 材料はサブエージェントへ渡るので、リポに無いものを持ち出さない
+print_claude_md_imports() {
+  local p
+  while IFS= read -r p; do
+    case "$p" in /* | "~"* | *..*) continue ;; esac
+    [ -f "$p" ] && [ ! -L "$p" ] || continue
+    echo "--- 取り込み先: $p ($(wc -l < "$p" | tr -d ' ') 行、全文は先頭 $MAX_LINES 行) ---"
+    head -"$MAX_LINES" "$p"
+  done < <(sed -nE 's/^@([^[:space:]]+)[[:space:]]*$/\1/p' CLAUDE.md)
+}
+
 evidence_claude_md_quality() {
   [ -f CLAUDE.md ] || { echo "CLAUDE.md が無い (claude-md-exists 側の指摘に委ねる)"; return; }
   echo "CLAUDE.md: $(wc -l < CLAUDE.md | tr -d ' ') 行 / $(wc -c < CLAUDE.md | tr -d ' ') バイト"
   echo "--- 本文 (先頭 $MAX_LINES 行) ---"
   head -"$MAX_LINES" CLAUDE.md
+  print_claude_md_imports
 }
 
 evidence_claude_skills_placement() {
@@ -205,6 +220,7 @@ emit_intent() {
     if [ -f "$f" ]; then
       echo "--- $f ($(wc -l < "$f" | tr -d ' ') 行、全文は先頭 $MAX_LINES 行) ---"
       head -"$MAX_LINES" "$f"
+      [ "$f" = CLAUDE.md ] && print_claude_md_imports
     else
       echo "--- $f は無い ---"
     fi

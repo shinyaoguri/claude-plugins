@@ -50,12 +50,39 @@ if rids=$(gh api "repos/$repo/rulesets" --jq '.[] | select(.enforcement == "acti
   done
 fi
 
+# ref_name の 1 パターンが既定ブランチに当たるか。GitHub の書き方は 3 通りある:
+# ~DEFAULT_BRANCH / ~ALL (全ブランチ。署名必須を全ブランチへ掛ける形で使われる) / fnmatch の
+# パターン (refs/heads/main・refs/heads/ma* など)。パターンは bash の [[ == ]] で照合する —
+# fnmatch と違い * が / もまたぐので広めに当たるが、照合する相手は既定ブランチ 1 本だけなので、
+# 既定ブランチ名に / を含み、かつ / をまたがない意図のパターンが書かれたときにしか差が出ない
+ref_pattern_hits_default() {
+  case "$1" in
+    "~ALL" | "~DEFAULT_BRANCH") return 0 ;;
+  esac
+  # shellcheck disable=SC2053 # 右辺は glob として照合する
+  [[ "refs/heads/$default_branch" == $1 ]]
+}
+
+# ruleset が既定ブランチを対象にしているか (include のどれかに当たり、exclude のどれにも当たらない)
+ruleset_targets_default() {
+  local rs=$1 p hit=1
+  while IFS= read -r p; do
+    [ -n "$p" ] || continue
+    ref_pattern_hits_default "$p" && { hit=0; break; }
+  done < <(jq -r '.conditions.ref_name.include // [] | .[]' <<<"$rs")
+  [ "$hit" -eq 0 ] || return 1
+  while IFS= read -r p; do
+    [ -n "$p" ] || continue
+    ref_pattern_hits_default "$p" && return 1
+  done < <(jq -r '.conditions.ref_name.exclude // [] | .[]' <<<"$rs")
+  return 0
+}
+
 # default branch を対象にした ruleset の rules[].type を集める
 ruleset_rule_types=""
 while IFS= read -r rs; do
   [ -n "$rs" ] || continue
-  if jq -e --arg b "refs/heads/$default_branch" \
-    '.conditions.ref_name.include // [] | any(. == "~DEFAULT_BRANCH" or . == $b)' >/dev/null <<<"$rs"; then
+  if ruleset_targets_default "$rs"; then
     ruleset_rule_types="$ruleset_rule_types $(jq -r '[.rules[].type] | join(" ")' <<<"$rs")"
   fi
 done <<<"$active_rulesets"
