@@ -47,6 +47,22 @@ cat > "$manifest" <<'EOF'
       "fix": "テスト用"
     },
     {
+      "id": "gh-work-queue-marks",
+      "layer": "github",
+      "level": "recommended",
+      "check": { "type": "builtin", "name": "work_queue_marks_exist" },
+      "why": "テスト用",
+      "fix": "テスト用"
+    },
+    {
+      "id": "work-queue-no-dropped",
+      "layer": "github",
+      "level": "recommended",
+      "check": { "type": "builtin", "name": "work_queue_no_dropped" },
+      "why": "テスト用",
+      "fix": "テスト用"
+    },
+    {
       "id": "gh-linear-history",
       "layer": "github",
       "level": "recommended",
@@ -63,6 +79,8 @@ EOF
 #   api <endpoint>       → $FAKE_GH_DIR/<endpoint の / を _ に>.json (無ければ exit 1)
 #   --jq EXPR            → 応答ファイルに jq -r を適用
 #   auth status          → $FAKE_GH_AUTH_EXIT (既定 0)
+#   label list --search X → $FAKE_GH_DIR/labels.txt に X と同じ行があればそれを返す (無ければ exit 1)
+#   issue list / pr list → $FAKE_GH_DIR/issues.json / prs.json (無ければ exit 1)
 bin="$tmp/bin"
 mkdir -p "$bin"
 cat > "$bin/gh" <<'EOF'
@@ -71,6 +89,13 @@ cmd=${1:-}; shift || true
 case "$cmd" in
   auth) exit "${FAKE_GH_AUTH_EXIT:-0}" ;;
   repo) echo "tester/dummy" ;;
+  label)
+    want="" prev=""
+    for a in "$@"; do [ "$prev" = "--search" ] && want=$a; prev=$a; done
+    [ -f "$FAKE_GH_DIR/labels.txt" ] || exit 1
+    grep -Fx -- "$want" "$FAKE_GH_DIR/labels.txt" || true ;;
+  issue) [ -f "$FAKE_GH_DIR/issues.json" ] || exit 1; cat "$FAKE_GH_DIR/issues.json" ;;
+  pr)    [ -f "$FAKE_GH_DIR/prs.json" ] || exit 1; cat "$FAKE_GH_DIR/prs.json" ;;
   api)
     endpoint="" jqexpr=""
     while [ $# -gt 0 ]; do
@@ -134,6 +159,59 @@ assert_eq() {
     failures=$((failures + 1))
   fi
 }
+
+echo "builtin_work_queue_marks_exist / builtin_work_queue_no_dropped:"
+
+wq="$tmp/case-wq"
+git init -q -b main "$wq"
+git -C "$wq" -c user.email=t@example.com -c user.name=t commit -q --allow-empty -m init
+status_of() { jq -r --arg id "$2" 'select(.id == $id) | .status' <<<"$1"; }
+detail_of() { jq -r --arg id "$2" 'select(.id == $id) | .detail' <<<"$1"; }
+P='{"name":"status: in progress"}'
+
+printf 'verify: triaged\nstatus: in progress\n' > "$gh_dir/labels.txt"
+printf '[{"number":5,"title":"x","labels":[%s],"updatedAt":"2020-01-01T00:00:00Z"},
+         {"number":6,"title":"y","labels":[],"updatedAt":"2020-01-01T00:00:00Z"}]' "$P" > "$gh_dir/issues.json"
+echo '[]' > "$gh_dir/prs.json"
+out=$(run "$wq" env)
+assert_eq ok   "$(status_of "$out" gh-work-queue-marks)"   "印が両方あれば ok"
+assert_eq warn "$(status_of "$out" work-queue-no-dropped)" "着手印だけ残った Issue があれば warn"
+assert_eq yes  "$(detail_of "$out" work-queue-no-dropped | grep -q '#5' && echo yes || echo no)" "detail にその番号を出す"
+
+printf '[{"number":5,"title":"x","labels":[%s],"updatedAt":"%s"}]' "$P" "$(days_ago 0)" > "$gh_dir/issues.json"
+out=$(run "$wq" env)
+assert_eq ok "$(status_of "$out" work-queue-no-dropped)" "最近動いた着手印は dropped でない"
+assert_eq "ready 0 / busy 1 / discuss 0" "$(detail_of "$out" work-queue-no-dropped)" "件数を detail に出す"
+
+printf 'verify: triaged\n' > "$gh_dir/labels.txt"
+out=$(run "$wq" env)
+assert_eq warn "$(status_of "$out" gh-work-queue-marks)" "片方の印が無ければ warn"
+assert_eq yes "$(detail_of "$out" gh-work-queue-marks | grep -q 'status: in progress' && echo yes || echo no)" "無い印の名前を出す"
+assert_eq blocked "$(status_of "$out" work-queue-no-dropped)" "着手印が無ければ dropped の判定は blocked"
+
+mkdir -p "$wq/.github"
+printf '{"marks":{"in_progress":"wip"}}' > "$wq/.github/work-queue.json"
+printf 'verify: triaged\nwip\n' > "$gh_dir/labels.txt"
+out=$(run "$wq" env)
+assert_eq ok "$(status_of "$out" gh-work-queue-marks)" "宣言した綴りの印があれば ok"
+rm -rf "$wq/.github"
+
+printf 'verify: triaged\nstatus: in progress\n' > "$gh_dir/labels.txt"
+rm "$gh_dir/issues.json"
+out=$(run "$wq" env)
+assert_eq skip "$(status_of "$out" work-queue-no-dropped)" "Issue 一覧を読めなければ skip"
+echo '[]' > "$gh_dir/issues.json"; rm "$gh_dir/prs.json"
+out=$(run "$wq" env)
+assert_eq skip "$(status_of "$out" work-queue-no-dropped)" "PR 一覧を読めなければ skip (dropped に倒さない)"
+
+cp "$gh_dir/repos_tester_dummy.json" "$tmp/repo.bak"
+echo '{ "private": false, "default_branch": "main", "archived": false, "has_issues": false }' > "$gh_dir/repos_tester_dummy.json"
+out=$(run "$wq" env)
+assert_eq blocked "$(status_of "$out" gh-work-queue-marks)" "Issues が無効なら blocked"
+cp "$tmp/repo.bak" "$gh_dir/repos_tester_dummy.json"
+rm -f "$gh_dir/labels.txt" "$gh_dir/issues.json" "$gh_dir/prs.json"
+out=$(run "$wq" env)
+assert_eq skip "$(status_of "$out" gh-work-queue-marks)" "ラベル一覧を読めなければ skip"
 
 echo "builtin_required_checks_configured:"
 

@@ -390,6 +390,33 @@
       "fix_kind": "deterministic"
     },
     {
+      "id": "gh-work-queue-marks",
+      "layer": "github",
+      "level": "recommended",
+      "check": { "type": "builtin", "name": "work_queue_marks_exist" },
+      "why": "並行するエージェントが「着手できる (トリアージ印) / 作業中 (着手印) / 議論が要る (どちらも無い)」を Issue のラベルだけで見分けるための 2 つの印。無いと next-task は除外も候補選びもできず、使う時点で各自が別の見た目のラベルを作る (claude-plugins#242)。印の名前は .github/work-queue.json で宣言でき、色・説明は判定しない",
+      "evidence": {
+        "kind": "observation",
+        "measured_at": "2026-12-06",
+        "method": "scripts/measure-standards-usage.sh gh-work-queue-marks (対象: 直近 90 日に push のある自分のリポ。両方の印があるリポを設置、直近 90 日に印の付いた Issue が動いたリポを使用に数える。ADR 0029)",
+        "result": "設置 3 リポの全部で、直近 90 日に印の付いた Issue が動いている"
+      },
+      "cadence": "bootstrap",
+      "fix": "repo-standards プラグインの scripts/rs-work-queue-marks.sh が返す triaged / in_progress の name・color・description で、無い印を gh label create する",
+      "fix_kind": "deterministic"
+    },
+    {
+      "id": "work-queue-no-dropped",
+      "layer": "github",
+      "level": "recommended",
+      "check": { "type": "builtin", "name": "work_queue_no_dropped" },
+      "why": "着手印だけ残った Issue (open PR も番号を含む worktree・枝も無く、3 日以上動きが無い) は、他のセッションから「誰かが持っている」に見えて候補を枯らす。分類は rs-work-queue.sh と同じ規則で、ready / busy / discuss の件数は detail に出すだけで判定しない",
+      "evidence": { "kind": "principle" },
+      "cadence": "drift",
+      "fix": "印だけ残った Issue ごとに、続けるなら PR か枝を作り、やめるなら着手印を外す (中断中の作業かもしれないので、外す前に Issue の経過を読む)",
+      "fix_kind": "generative"
+    },
+    {
       "id": "gh-description-set",
       "layer": "github",
       "level": "recommended",

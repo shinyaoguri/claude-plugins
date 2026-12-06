@@ -5,6 +5,8 @@
 # 出力契約・正本の解決チェーンは rs-lib.sh 冒頭を参照。
 set -uo pipefail
 . "$(dirname "$0")/rs-lib.sh"
+# 同梱スクリプトの置き場。下でリポのルートへ cd するので、相対の $0 を先に絶対パスにしておく
+rs_dir=$(cd "$(dirname "$0")" && pwd)
 
 parse_cadence_arg "$@"
 
@@ -205,6 +207,45 @@ builtin_no_stale_branches() {
 
   [ -z "${stale// /}" ] && { echo ok; return; }
   echo "fail:30 日以上更新の無いリモートブランチ: ${stale% }"
+}
+
+# ---- 作業キュー (着手できる / 作業中 / 議論が要る を印 2 つで表す。claude-plugins#242) ----
+# 印の名前は rs-work-queue-marks.sh が決める (リポの宣言 .github/work-queue.json で変えられる)。
+# 色・説明は見ない — 判定に効かず、揃えても得るものが無い (#242 の結論)
+
+# 2 つの印がラベルとして実在するか。Issues が無効なら前提の標準項目が未達 (ADR 0019)
+builtin_work_queue_marks_exist() {
+  local marks name missing="" names=""
+  [ "$(jq -r '.has_issues' <<<"$repo_json")" = "false" ] && { echo "blocked:gh-issues-enabled (Issues が無効)"; return; }
+  marks=$(bash "$rs_dir/rs-work-queue-marks.sh" 2>/dev/null) || { echo "skip:印の名前を解決できない"; return; }
+  for key in triaged in_progress; do
+    name=$(jq -r ".$key.name" <<<"$marks")
+    names="$names「$name」"
+    # --search で絞ってから完全一致 (ラベルの多いリポで --limit の外を見落とさない)
+    found=$(gh label list --search "$name" --limit 100 --json name \
+      --jq ".[] | select(.name == \"$name\") | .name" 2>/dev/null) || { echo "skip:ラベル一覧を取得できない (トークン権限を確認)"; return; }
+    [ -n "$found" ] || missing="$missing「$name」"
+  done
+  [ -z "$missing" ] && { echo "ok:$names"; return; }
+  echo "fail:無い印: $missing"
+}
+
+# 着手印だけ残った Issue (open PR も番号を含む worktree・枝も無く、窓より前から動きが無い)。
+# 分類は rs-work-queue.sh に任せ、ここは dropped を数えるだけ。読めなかったものがあれば判定しない
+builtin_work_queue_no_dropped() {
+  local out meta dropped
+  out=$(bash "$rs_dir/rs-work-queue.sh" 2>/dev/null) || { echo "skip:作業キューを分類できない"; return; }
+  meta=$(jq -c 'select(.kind == "_meta")' <<<"$out")
+  [ "$(jq -r '.sources.gh' <<<"$meta")" = "true" ] || { echo "skip:gh で Issue を読めない"; return; }
+  [ "$(jq -r '.marks.in_progress.exists' <<<"$meta")" = "true" ] || { echo "blocked:gh-work-queue-marks (着手印「$(jq -r '.marks.in_progress.name' <<<"$meta")」が無い)"; return; }
+  if jq -e '.incomplete | index("issues") or index("prs")' <<<"$meta" >/dev/null; then
+    echo "skip:Issue か PR の一覧を読めず、印だけ残ったかを確かめられない"; return
+  fi
+  dropped=$(jq -r 'select(.kind == "issue" and .state == "dropped") | "#\(.number)"' <<<"$out" | tr '\n' ' ')
+  if [ -n "${dropped// /}" ]; then
+    echo "fail:着手印だけ残った Issue: ${dropped% }"; return
+  fi
+  echo "ok:$(jq -r '.counts | "ready \(.ready) / busy \(.busy) / discuss \(.discuss)"' <<<"$meta")$(jq -r 'if (.incomplete | index("issues-capped")) then " (Issue が多く先頭 200 件だけ見た)" else "" end' <<<"$meta")"
 }
 
 # ---- 項目ループ ----
