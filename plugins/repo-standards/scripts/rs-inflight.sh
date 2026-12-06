@@ -5,7 +5,7 @@
 # 監査系 rs-*.sh の JSON Lines 契約 (rs-lib.sh 冒頭) には乗らない — あれは「1 チェック =
 # 1 行」で status を報告する形式で、これはチェックではないため。独自スキーマを使う:
 #
-#   {"kind":"_meta","repo","worktree","branch","sources":{"gh","sessions"},"label_exists"}
+#   {"kind":"_meta","repo","worktree","branch","sources":{"gh","sessions"},"label","label_exists"}
 #   {"kind":"worktree","path","branch","self"}          … 同一リポの他 worktree
 #   {"kind":"pr","number","title","branch","draft","files":[...],"closes":[N...],"mentions":[N...]}
 #                                                       … open PR と触るファイル・閉じる/言及する Issue
@@ -50,10 +50,13 @@ have_gh=false
 [ -n "$repo" ] && have_gh=true
 
 # ---- 着手印ラベルの実在 (空の結果が「未着手」か「ラベル未作成」か区別できないため) ----
-label="status: in progress"
+# 名前は rs-work-queue-marks.sh が決める (リポの宣言 .github/work-queue.json で変えられる — #237)
+label=$(bash "$(dirname "$0")/rs-work-queue-marks.sh" | jq -r .in_progress.name)
 label_exists=false
 if [ "$have_gh" = true ]; then
-  found=$(gh label list --limit 200 --json name --jq ".[] | select(.name == \"$label\") | .name" 2>/dev/null) || found=""
+  # --search で絞ってから完全一致を見る (--limit で全件を引くと、ラベルの多いリポで見落とす)
+  found=$(gh label list --search "$label" --limit 100 --json name \
+    --jq ".[] | select(.name == \"$label\") | .name" 2>/dev/null) || found=""
   [ -n "$found" ] && label_exists=true
 fi
 
@@ -61,9 +64,9 @@ have_sessions=false
 [ -d "$sessions_dir" ] && have_sessions=true
 
 jq -cn --arg repo "$repo" --arg wt "$self_root" --arg br "$self_branch" \
-  --argjson gh "$have_gh" --argjson se "$have_sessions" --argjson le "$label_exists" \
+  --argjson gh "$have_gh" --argjson se "$have_sessions" --arg lb "$label" --argjson le "$label_exists" \
   '{kind:"_meta",repo:$repo,worktree:$wt,branch:$br,
-    sources:{gh:$gh,sessions:$se},label_exists:$le}'
+    sources:{gh:$gh,sessions:$se},label:$lb,label_exists:$le}'
 
 # ---- 1. 同一リポの worktree ----
 # --porcelain は worktree/HEAD/branch/detached を空行区切りで返す。detached でも path は

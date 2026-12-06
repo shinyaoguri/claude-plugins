@@ -46,6 +46,7 @@ case "${number:-}" in
   12)    printf '{"state":"OPEN","labels":[{"name":"verify: triaged"}],"issueType":{"name":"Design"}}' ;;
   13)    printf '{"state":"OPEN","labels":[{"name":"verify: triaged"}],"issueType":null}' ;;  # 型なし
   8)     printf '{"state":"OPEN","labels":[{"name":"bug"}]}' ;;          # 印が無い
+  14)    printf '{"state":"OPEN","labels":[{"name":"ready"}],"issueType":null}' ;;  # 別の綴りの印
   9)     printf '{"state":"CLOSED","labels":[{"name":"verify: triaged"}]}' ;;
   *)     exit 1 ;;                                                        # 引けない
 esac
@@ -181,6 +182,19 @@ check "mid は型の無い Issue を通す" allow "$(with_tier mid decision '# #
 check "mid は Design を人へ返す" pass "$(with_tier mid decision '# #12 — 設計を決める')"
 check "low はトリアージ済みの Bug でも人へ返す" pass "$(with_tier low decision '# #7 — つまみの色を直す')"
 check "読めない印は印が無いのと同じ" allow "$(with_tier bogus decision '# #12 — 設計を決める')"
+
+echo
+echo "== 印の名前はリポの宣言で変えられる (rs-work-queue-marks.sh) =="
+
+mkdir -p "$repo/.github"
+printf '{"marks":{"triaged":"ready"}}\n' > "$repo/.github/work-queue.json"
+check "宣言した綴りの印で通す" allow "$(decision '# #14 — 別の綴りの印')"
+check "宣言したリポでは既定の綴りの印では通さない" pass "$(decision '# #7 — つまみの色を直す')"
+check "RS_PLAN_PASS_LABEL は宣言より強い" allow "$(RS_PLAN_PASS_LABEL='verify: triaged' decision '# #7 — つまみの色を直す')"
+printf 'JSON ではない\n' > "$repo/.github/work-queue.json"
+check "壊れた宣言は既定の綴りに倒す" allow "$(decision '# #7 — つまみの色を直す')"
+rm -rf "$repo/.github"
+check "宣言が無ければ既定の綴りで通す" allow "$(decision '# #7 — つまみの色を直す')"
 
 echo
 echo "== deny は決して返さない =="
