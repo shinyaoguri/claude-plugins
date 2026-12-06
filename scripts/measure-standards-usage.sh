@@ -30,7 +30,7 @@ command -v gh >/dev/null 2>&1 || { echo "gh が要る" >&2; exit 2; }
 
 since_days=${SINCE_DAYS:-90}
 sample=${SAMPLE:-50}
-all_ids="issue-template-exists pr-template-exists dependabot-config changelog-exists adr-exists scheduled-freshness pr-visual-evidence"
+all_ids="issue-template-exists pr-template-exists dependabot-config changelog-exists adr-exists scheduled-freshness pr-visual-evidence gh-work-queue-marks"
 
 ids=${*:-$all_ids}
 for id in $ids; do
@@ -176,6 +176,24 @@ probe_pr_visual_evidence() {
   k=$(jq '[.[] | select(.author.is_bot | not) | select((.body // "") | test("gyazo\\.com"))] | length' <<<"$prs")
   # GUI を伴わないリポでは 0 が正常なので、1 件でもあれば「この作法が届いている」とみなす
   if [ "$k" -gt 0 ]; then echo "used:$k/$n"; else echo "unused:$k/$n"; fi
+}
+
+# 作業キューの印 (トリアージ印・着手印) が両方ラベルとして在るリポを「設置」、直近にどちらかの印が
+# 付いた Issue が動いたリポを「使用」に数える。印の名前はリポの宣言 .github/work-queue.json を読み、
+# 無ければ既定の綴り (rs-work-queue-marks.sh と同じ)。並行作業をしないリポでは印が動かないのが正常で、
+# 使用の低さは「全リポに求めすぎ」の兆候として読む (ADR 0029)
+probe_gh_work_queue_marks() {
+  local t="verify: triaged" p="status: in progress" decl labels last
+  if in_tree '^\.github/work-queue\.json$'; then
+    decl=$(gh api "repos/$1/contents/.github/work-queue.json" -H 'Accept: application/vnd.github.raw' 2>/dev/null) || return 1
+    t=$(jq -r '.marks.triaged // "verify: triaged"' <<<"$decl" 2>/dev/null) || t="verify: triaged"
+    p=$(jq -r '.marks.in_progress // "status: in progress"' <<<"$decl" 2>/dev/null) || p="status: in progress"
+  fi
+  labels=$(gh label list -R "$1" --limit 200 --json name --jq '.[].name' 2>/dev/null) || return 1
+  grep -qFx -- "$t" <<<"$labels" && grep -qFx -- "$p" <<<"$labels" || { echo none; return; }
+  last=$(gh issue list -R "$1" --state all --limit 1 --search "label:\"$t\",\"$p\" sort:updated-desc" \
+    --json updatedAt --jq '.[0].updatedAt // ""' 2>/dev/null) || return 1
+  if [[ "$last" > "$cutoff" ]]; then echo "used:最終 ${last:0:10}"; else echo "unused:最終 ${last:0:10}"; fi
 }
 
 # ---- 集計 ----

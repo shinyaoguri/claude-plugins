@@ -27,15 +27,16 @@ trap 'rm -rf "$sandbox"' EXIT
 #   tree                        git/trees の path 一覧 (1 行 1 パス)
 #   contents/<パスの / を __ に>  contents API の raw
 #   issues.json / prs.json / dependabot.json / runs.json
+#   labels.json (ラベル一覧) / marked.json (作業キューの印で絞った Issue。--search 付きの issue list)
 #   release                     releases/latest の published_at
 #   commits/<パスの / を __ に>   commits?path= の先頭コミットの日付
 # 本物の gh と同じく --jq は gh の中で当たるので、JSON を返す分岐ではスタブ側で jq に通す。
 mkdir -p "$sandbox/bin"
 cat > "$sandbox/bin/gh" <<'STUB'
 #!/usr/bin/env bash
-jqf=""; repo=""; author=""; prev=""
+jqf=""; repo=""; author=""; search=""; prev=""
 for a in "$@"; do
-  case "$prev" in --jq) jqf=$a ;; -R) repo=$a ;; --author) author=$a ;; esac
+  case "$prev" in --jq) jqf=$a ;; -R) repo=$a ;; --author) author=$a ;; --search) search=$a ;; esac
   prev=$a
 done
 out() { [ -f "$1" ] || exit 1; if [ -n "$jqf" ]; then jq -r "$jqf" "$1"; else cat "$1"; fi; }
@@ -52,7 +53,11 @@ case "$1 $2" in
       commits\?path=*)   p=${rest#commits?path=}; raw "$d/commits/$(slug "${p%%&*}")" ;;
       *) exit 1 ;;
     esac ;;
-  "issue list") out "$GH_STUB_DIR/$(slug "$repo")/issues.json" ;;
+  "issue list")
+    # --search 付きは作業キューの印で絞った一覧 (marked.json)
+    if [ -n "$search" ]; then out "$GH_STUB_DIR/$(slug "$repo")/marked.json"
+    else out "$GH_STUB_DIR/$(slug "$repo")/issues.json"; fi ;;
+  "label list") out "$GH_STUB_DIR/$(slug "$repo")/labels.json" ;;
   "pr list")
     if [ -n "$author" ]; then out "$GH_STUB_DIR/$(slug "$repo")/dependabot.json"
     else out "$GH_STUB_DIR/$(slug "$repo")/prs.json"; fi ;;
@@ -176,6 +181,31 @@ out=$(REPO_STANDARDS_JSON="$sandbox/manifest.json" REPOS="o/good:public" bash "$
 check "public 限定の項目は public リポを数える" "1" "$(field "$out" issue-template-exists installed)"
 out=$(REPO_STANDARDS_JSON="$sandbox/manifest.json" REPOS="o/good" bash "$target" issue-template-exists)
 check "可視性が分からないリポは外さない (境界値)" "1" "$(field "$out" issue-template-exists installed)"
+
+# --- 作業キューの印 (gh-work-queue-marks) ---
+labels() { jq -cn '$ARGS.positional | map({name: .})' --args "$@"; }
+mkrepo o/wq-used
+labels "verify: triaged" "status: in progress" bug > "$d/labels.json"
+echo "[{\"updatedAt\":\"${today}T00:00:00Z\"}]" > "$d/marked.json"
+mkrepo o/wq-unused
+labels "verify: triaged" "status: in progress" > "$d/labels.json"
+echo "[{\"updatedAt\":\"${old}T00:00:00Z\"}]" > "$d/marked.json"
+mkrepo o/wq-half
+labels "status: in progress" > "$d/labels.json"
+echo '[]' > "$d/marked.json"
+out=$(REPOS="o/wq-used o/wq-unused o/wq-half" bash "$target" gh-work-queue-marks)
+check "印が両方あるリポだけ設置に数える" "2" "$(field "$out" gh-work-queue-marks installed)"
+check "直近に印が動いたリポを使用に数える" "1" "$(field "$out" gh-work-queue-marks used)"
+mkrepo o/wq-declared
+printf '.github/work-queue.json\n' > "$d/tree"
+printf '{"marks":{"in_progress":"wip"}}' > "$d/contents/.github__work-queue.json"
+labels "verify: triaged" "wip" > "$d/labels.json"
+echo "[{\"updatedAt\":\"${today}T00:00:00Z\"}]" > "$d/marked.json"
+out=$(REPOS="o/wq-declared" bash "$target" gh-work-queue-marks)
+check "宣言した綴りの印で設置を数える" "1/1" "$(field "$out" gh-work-queue-marks installed)/$(field "$out" gh-work-queue-marks used)"
+rm "$d/labels.json"
+out=$(REPOS="o/wq-declared" bash "$target" gh-work-queue-marks)
+check "ラベル一覧を読めないリポは skipped" "1" "$(field "$out" gh-work-queue-marks skipped)"
 
 # --- 失敗系: 測り方を持たない項目 ---
 REPOS="o/good" bash "$target" gh-squash-only >/dev/null 2>&1
