@@ -7,7 +7,8 @@
 #
 #   {"kind":"_meta","repo","worktree","branch","sources":{"gh","sessions"},"label_exists"}
 #   {"kind":"worktree","path","branch","self"}          … 同一リポの他 worktree
-#   {"kind":"pr","number","title","branch","draft","files":[...]}  … open PR と触るファイル
+#   {"kind":"pr","number","title","branch","draft","files":[...],"closes":[N...],"mentions":[N...]}
+#                                                       … open PR と触るファイル・閉じる/言及する Issue
 #   {"kind":"issue","number","title","url"}             … 着手印の付いた Issue
 #   {"kind":"session","project","branch","title","pr","age_sec","self"} … 稼働中セッション
 #
@@ -85,9 +86,20 @@ emit_worktree
 
 # ---- 2. open PR と、その PR が触っているファイル ----
 if [ "$have_gh" = true ]; then
-  gh pr list --state open --limit 50 --json number,title,headRefName,isDraft,files 2>/dev/null \
-    | jq -c '.[] | {kind:"pr",number,title,branch:.headRefName,draft:.isDraft,
-                    files:[.files[]?.path]}' 2>/dev/null || true
+  # closes   … GitHub が確定した「この PR が閉じる Issue」のうち同じリポのもの (無条件に除外してよい)
+  # mentions … タイトル・本文の #N から closes を引いたもの (「関連: #N」も含むので除外は呼び出し側の判断)
+  # #N の前が英数字・/ ・. ・- なら拾わない — owner/repo#N (他リポ) と URL のフラグメントを避けるため
+  gh pr list --state open --limit 50 \
+      --json number,title,headRefName,isDraft,files,body,closingIssuesReferences 2>/dev/null \
+    | jq -c --arg repo "$repo" '.[]
+        | ([(.closingIssuesReferences // [])[]
+            | select((.url // "") | contains("/" + $repo + "/issues/")) | .number]
+           | unique) as $closes
+        | ([((.title // "") + "\n" + (.body // ""))
+            | scan("(?<![A-Za-z0-9_/.-])#([0-9]+)") | .[0] | tonumber]
+           | unique - $closes) as $mentions
+        | {kind:"pr",number,title,branch:.headRefName,draft:.isDraft,
+           files:[.files[]?.path],closes:$closes,mentions:$mentions}' 2>/dev/null || true
 fi
 
 # ---- 3. 着手印の付いた Issue ----

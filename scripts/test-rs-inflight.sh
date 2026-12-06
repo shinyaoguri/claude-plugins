@@ -33,7 +33,13 @@ chmod +x "$tmp/bin/gh"
 
 cat > "$tmp/pr.json" <<'EOF'
 [{"number":42,"title":"fix(core): 何かを直す","headRefName":"fix/thing","isDraft":false,
-  "files":[{"path":"Sources/Core/Thing.swift"},{"path":"Tests/ThingTests.swift"}]}]
+  "files":[{"path":"Sources/Core/Thing.swift"},{"path":"Tests/ThingTests.swift"}],
+  "body":"## 目的\n\nCloses #12\n\n関連: #211, #12。上流は acme/other#5 と https://example.com/x#9 を参照",
+  "closingIssuesReferences":[
+    {"number":12,"url":"https://github.com/acme/demo/issues/12"},
+    {"number":5,"url":"https://github.com/acme/other/issues/5"}]},
+ {"number":43,"title":"docs: 本文の無い PR","headRefName":"docs/none","isDraft":true,"files":[],
+  "body":null,"closingIssuesReferences":null}]
 EOF
 cat > "$tmp/issue.json" <<'EOF'
 [{"number":7,"title":"着手中の Issue","url":"https://github.com/acme/demo/issues/7"}]
@@ -86,8 +92,11 @@ assert "true true"  "_meta.sources が両方 true"     'select(.kind=="_meta") |
 assert "true"       "ラベルの実在を報告する"          'select(.kind=="_meta") | .label_exists | tostring'
 assert "main other" "同一リポの worktree を全部拾う"  'select(.kind=="worktree") | .branch'
 assert "main"       "自分の worktree に self が立つ"  'select(.kind=="worktree" and .self) | .branch'
-assert "42"         "open PR を拾う"                 'select(.kind=="pr") | .number | tostring'
-assert "Sources/Core/Thing.swift Tests/ThingTests.swift" "PR が触るファイルを展開する" 'select(.kind=="pr") | .files[]'
+assert "42 43"      "open PR を拾う"                 'select(.kind=="pr") | .number | tostring'
+assert "Sources/Core/Thing.swift Tests/ThingTests.swift" "PR が触るファイルを展開する" 'select(.kind=="pr" and .number==42) | .files[]'
+assert "12"         "本文だけで閉じる Issue を closes に出す (他リポの参照は除く)" 'select(.kind=="pr" and .number==42) | .closes[] | tostring'
+assert "211"        "本文の言及を mentions に出す (closes・リポ跨ぎ・URL 断片は除く)" 'select(.kind=="pr" and .number==42) | .mentions[] | tostring'
+assert "[] []"      "本文も参照も無い PR は空配列"     'select(.kind=="pr" and .number==43) | "\(.closes | tojson) \(.mentions | tojson)"'
 assert "7"          "着手印の付いた Issue を拾う"     'select(.kind=="issue") | .number | tostring'
 assert "稼働中"      "新しいセッションだけ拾う"        'select(.kind=="session") | .title'
 assert "false"      "別ブランチのセッションは self でない" 'select(.kind=="session") | .self | tostring'
