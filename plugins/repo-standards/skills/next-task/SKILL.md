@@ -2,17 +2,17 @@
 name: next-task
 description: "並行して走っている他セッションと重ならない次のタスクを選んで着手する (in-flight の worktree・open PR・着手印の付いた Issue を集めて除外し、選んだ Issue に着手印を付け、worktree を切って内容を現行コードと突き合わせてから着手する)。Use when the user asks to start the next task, pick another issue, or switch to independent work — especially 次のタスクに着手して / 別の作業を始めて / 独立した作業を探して while other Claude sessions may be running on the same repository."
 argument-hint: "[方向性やリポジトリの指定 (任意)]"
-allowed-tools: "Bash(bash ${CLAUDE_PLUGIN_ROOT}/scripts/rs-inflight.sh:*), Bash(gh issue list:*), Bash(gh issue view:*), Bash(gh pr list:*), Bash(gh pr view:*), Bash(gh label list:*), Bash(git worktree list:*), Bash(git log:*)"
+allowed-tools: "Bash(bash ${CLAUDE_PLUGIN_ROOT}/scripts/rs-inflight.sh:*), Bash(bash ${CLAUDE_PLUGIN_ROOT}/scripts/rs-work-queue-marks.sh:*), Bash(gh issue list:*), Bash(gh issue view:*), Bash(gh pr list:*), Bash(gh pr view:*), Bash(gh label list:*), Bash(git worktree list:*), Bash(git log:*)"
 ---
 
-同じリポジトリで複数のセッションが並行するので、**次のタスクは「空いている作業」から選ぶ**。着手印 (`status: in progress` を付ける・外す) の手順は、このスキルが正本である。ユーザーの指定: `$ARGUMENTS`
+同じリポジトリで複数のセッションが並行するので、**次のタスクは「空いている作業」から選ぶ**。着手印を付ける・外す手順は、このスキルが正本である。印の**名前・色・説明**は `rs-work-queue-marks.sh` が決め (既定は `status: in progress`。リポが `.github/work-queue.json` で別の綴りを宣言できる)、このスキルは書き込まない。ユーザーの指定: `$ARGUMENTS`
 
 ## リポジトリの規約が先に立つ
 
 手順 1 の前に、作業中のリポジトリの `CLAUDE.md` / `AGENTS.md` と `.claude/skills/` を見る。`CLAUDE.md` が `@AGENTS.md` の 1 行だけなら、AGENTS.md の方を読む。次の 3 つを規約が定めていれば、そちらが先に立つ。
 
 - **着手できる Issue の判定** (判定スクリプト・必須ラベル。例: mokume の `scripts/ready-queue.sh` の `ready` 行、`verify: triaged`) → 手順 3 で使う
-- **着手印の付け方・外し方** (このスキルの `status: in progress` と違う印) → 手順 5 と 8 で使う
+- **着手印の付け方・外し方** (ラベル以外の印 — assignee・Projects のステータスなど) → 手順 5 と 8 で使う。ラベルの綴りが違うだけなら、規約側で `.github/work-queue.json` に宣言すれば以下の既定どおりに進められる
 - **Issue の閉じ方・コメントの投稿手順** (投稿用のスクリプトなど) → 手順 6 で使う
 
 規約が定めていない部分は、以下の既定どおりに進める。
@@ -33,7 +33,7 @@ allowed-tools: "Bash(bash ${CLAUDE_PLUGIN_ROOT}/scripts/rs-inflight.sh:*), Bash(
    |---|---|---|
    | `sources.gh: false` | gh 不在・未認証・GitHub 外リポ | Issue 候補も PR 除外も引けない。worktree とセッションだけで判断し、その旨を伝える |
    | `sources.sessions: false` | セッション置き場が無い (別マシン・将来の版) | worktree と PR だけで判断する。best-effort なのでここは止まらない |
-   | `label_exists: false` | 着手印ラベルが未作成 | 手順 5 で作る。**「着手中の Issue が無い」ではない** |
+   | `label_exists: false` | 着手印ラベル (`label` の綴り) が未作成 | 手順 5 で作る。**「着手中の Issue が無い」ではない** |
 
 3. 候補を集める。**リポジトリの規約が着手できる Issue の判定を持つなら、その出力を候補の正本にする**。下の `gh issue list` の集め方は使わず、規約が着手可としない Issue は、格に関係なく候補にしない。ただし、着手印と in-flight PR による除外 (下の 2 点) と手順 4 は、続けて適用する。
 
@@ -57,11 +57,17 @@ allowed-tools: "Bash(bash ${CLAUDE_PLUGIN_ROOT}/scripts/rs-inflight.sh:*), Bash(
 
    **このスキルがターンを終えてよい離脱点は 3 つしかない** — 上の渋滞と、手順 6 の「要検討で差し戻し」「空振りが 3 本続いた」だけ。どれにも当たらなければ手順 5 以降は続けて実行する。
 
-5. 選定結果を提示する。**選んだ 1 本の理由と、落とした候補それぞれの理由を 1 行ずつ**。そのうえで着手印を付ける (ラベルが無ければ先に作る):
+5. 選定結果を提示する。**選んだ 1 本の理由と、落とした候補それぞれの理由を 1 行ずつ**。そのうえで着手印を付ける。印の綴りは手順 1 の `_meta.label` を使う。ラベルが無ければ (`label_exists: false`) 先に作る — 色と説明は自分で決めず、解決スクリプトの値を使う:
 
    ```bash
-   gh label create "status: in progress" --color 0052CC --description "着手中 (並行セッションの重複着手を防ぐ排他印)"
-   gh issue edit <番号> --add-label "status: in progress"
+   bash ${CLAUDE_PLUGIN_ROOT}/scripts/rs-work-queue-marks.sh
+   ```
+
+   返った `in_progress` の `name` / `color` / `description` で作り、付ける:
+
+   ```bash
+   gh label create "<name>" --color <color> --description "<description>"
+   gh issue edit <番号> --add-label "<name>"
    ```
 
    **この提示はユーザーに判断を返す点ではない**。選定の根拠を残すための途中経過なので、返答を待たずに手順 6 へ進む。
@@ -101,12 +107,12 @@ allowed-tools: "Bash(bash ${CLAUDE_PLUGIN_ROOT}/scripts/rs-inflight.sh:*), Bash(
 8. **着手印を外すところまでがこのスキルの範囲**。PR がマージされたとき、あるいは着手をやめたときに外す:
 
    ```bash
-   gh issue edit <番号> --remove-label "status: in progress"
+   gh issue edit <番号> --remove-label "<手順 1 の _meta.label>"
    ```
 
 ## 落とし穴
 
 - **外し忘れると候補が枯れる**。手順 3 で「着手印は付いているが、対応する open PR も worktree も稼働セッションも無い」Issue を見つけたら、外し忘れの可能性としてユーザーに報告する (勝手に外さない — 中断中の作業かもしれない)
 - **コメントを残さずにクローズしない**。確認の跡が消えると、同じ事象が再起票されたときにゼロから確かめ直すことになる。手順 6-3 は 6-4 より必ず先
-- **ラベルはリポジトリごと**。初めてそのリポで使うときは手順 5 の `gh label create` が要る。3 リポ以上で同じことを繰り返すようなら、個人標準 (`repo-standards.json`) の項目へ昇格させる Issue を report-issue スキルで起票する
+- **ラベルはリポジトリごと**。初めてそのリポで使うときは手順 5 の `gh label create` が要る。印の名前を変えたいときは手順書でなく `.github/work-queue.json` を変える (このスキル・`rs-inflight.sh`・`plan-pass` フックが同じ宣言を読む)
 - `rs-inflight.sh` は収集専用で判定をしない。**除外の判断はこのスキル側の仕事**で、根拠 (どの PR のどのファイルと重なったか) を必ず言葉にする

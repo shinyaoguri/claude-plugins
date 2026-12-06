@@ -15,7 +15,7 @@ trap 'rm -rf "$tmp"' EXIT
 
 failures=0
 
-# fake gh。RS_TEST_GH_AUTH=0 で未認証、RS_TEST_LABEL_EXISTS=1 で着手印ラベルが実在。
+# fake gh。RS_TEST_GH_AUTH=0 で未認証、RS_TEST_LABEL_EXISTS=1 で RS_TEST_LABEL_NAME (既定 status: in progress) のラベルが実在。
 # --jq を使う呼び出し (repo view / label list) は gh 側で絞り込まれた結果を返す
 mkdir -p "$tmp/bin"
 cat > "$tmp/bin/gh" <<'STUB'
@@ -23,7 +23,11 @@ cat > "$tmp/bin/gh" <<'STUB'
 case "$1 $2" in
   "auth status")  [ "${RS_TEST_GH_AUTH:-1}" = "1" ] || exit 1; exit 0 ;;
   "repo view")    echo "acme/demo" ;;
-  "label list")   [ "${RS_TEST_LABEL_EXISTS:-0}" = "1" ] && echo "status: in progress"; exit 0 ;;
+  "label list")   # 実物は --search と --jq の完全一致で絞る。名前が一致したときだけ返す
+                  want=""; prev=""
+                  for a in "$@"; do [ "$prev" = "--search" ] && want=$a; prev=$a; done
+                  have="${RS_TEST_LABEL_NAME:-status: in progress}"
+                  [ "${RS_TEST_LABEL_EXISTS:-0}" = "1" ] && [ "$want" = "$have" ] && echo "$have"; exit 0 ;;
   "pr list")      cat "${RS_TEST_PR_JSON:-/dev/null}" ;;
   "issue list")   cat "${RS_TEST_ISSUE_JSON:-/dev/null}" ;;
   *)              exit 1 ;;
@@ -106,6 +110,18 @@ export RS_TEST_LABEL_EXISTS=0
 out=$(run)
 assert "false" "label_exists が false" 'select(.kind=="_meta") | .label_exists | tostring'
 assert ""      "Issue 行を出さない (空の結果と区別できないため引かない)" 'select(.kind=="issue") | .number | tostring'
+
+echo "== 印の名前はリポの宣言で変えられる (#237) =="
+mkdir -p "$main/.github"
+printf '{"marks":{"in_progress":"wip"}}\n' > "$main/.github/work-queue.json"
+export RS_TEST_LABEL_EXISTS=1
+out=$(RS_TEST_LABEL_NAME=wip run)
+assert "wip true" "宣言した綴りの印を探す" 'select(.kind=="_meta") | "\(.label) \(.label_exists)"'
+out=$(run)
+assert "false" "既定の綴りのラベルしか無ければ未作成と報告する" 'select(.kind=="_meta") | .label_exists | tostring'
+rm -rf "$main/.github"
+out=$(run)
+assert "status: in progress" "宣言が無ければ既定の綴り" 'select(.kind=="_meta") | .label'
 
 echo "== gh 未認証 =="
 export RS_TEST_GH_AUTH=0 RS_TEST_LABEL_EXISTS=1
