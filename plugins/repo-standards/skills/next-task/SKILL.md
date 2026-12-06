@@ -2,7 +2,7 @@
 name: next-task
 description: "並行して走っている他セッションと重ならない次のタスクを選んで着手する (in-flight の worktree・open PR・着手印の付いた Issue を集めて除外し、選んだ Issue に着手印を付け、worktree を切って内容を現行コードと突き合わせてから着手する)。Use when the user asks to start the next task, pick another issue, or switch to independent work — especially 次のタスクに着手して / 別の作業を始めて / 独立した作業を探して while other Claude sessions may be running on the same repository."
 argument-hint: "[方向性やリポジトリの指定 (任意)]"
-allowed-tools: "Bash(bash ${CLAUDE_PLUGIN_ROOT}/scripts/rs-inflight.sh:*), Bash(bash ${CLAUDE_PLUGIN_ROOT}/scripts/rs-work-queue-marks.sh:*), Bash(gh issue list:*), Bash(gh issue view:*), Bash(gh pr list:*), Bash(gh pr view:*), Bash(gh label list:*), Bash(git worktree list:*), Bash(git log:*)"
+allowed-tools: "Bash(bash ${CLAUDE_PLUGIN_ROOT}/scripts/rs-inflight.sh:*), Bash(bash ${CLAUDE_PLUGIN_ROOT}/scripts/rs-work-queue-marks.sh:*), Bash(bash ${CLAUDE_PLUGIN_ROOT}/scripts/rs-work-queue.sh:*), Bash(gh issue list:*), Bash(gh issue view:*), Bash(gh pr list:*), Bash(gh pr view:*), Bash(gh label list:*), Bash(git worktree list:*), Bash(git log:*)"
 ---
 
 同じリポジトリで複数のセッションが並行するので、**次のタスクは「空いている作業」から選ぶ**。着手印を付ける・外す手順は、このスキルが正本である。印の**名前・色・説明**は `rs-work-queue-marks.sh` が決め (既定は `status: in progress`。リポが `.github/work-queue.json` で別の綴りを宣言できる)、このスキルは書き込まない。ユーザーの指定: `$ARGUMENTS`
@@ -37,7 +37,13 @@ allowed-tools: "Bash(bash ${CLAUDE_PLUGIN_ROOT}/scripts/rs-inflight.sh:*), Bash(
 
 3. 候補を集める。**リポジトリの規約が着手できる Issue の判定を持つなら、その出力を候補の正本にする**。下の `gh issue list` の集め方は使わず、規約が着手可としない Issue は、格に関係なく候補にしない。ただし、着手印と in-flight PR による除外 (下の 2 点) と手順 4 は、続けて適用する。
 
-   判定が無ければ、`gh issue list --state open --json number,title,labels,url --limit 50` を引く。どちらの場合も、次を落とす:
+   判定が無ければ、作業キューの分類を引き、`state: "ready"` の行を候補にする:
+
+   ```bash
+   bash ${CLAUDE_PLUGIN_ROOT}/scripts/rs-work-queue.sh
+   ```
+
+   open な Issue を `ready` (トリアージ印があり誰も持っていない) / `busy` (着手印・open PR・番号を含む worktree や枝・最近の更新のどれかがある) / `dropped` (着手印だけ残った) / `discuss` (どちらの印も無い = 議論が要る) に分けて返す。`_meta.incomplete` が空でなければ読めなかったものがあるので、その旨を伝える。`_meta.marks.triaged.exists` が false なら、このリポはトリアージ印を使っていない — `discuss` から選ぶことになるので、格が中・低なら手順 4 の格の条件で落ちる。どちらの場合も、次を落とす:
 
    - `kind: "issue"` で返ってきたもの (着手印が付いている = 他セッションが持っている)
    - in-flight PR (`kind: "pr"`) の `closes` にある Issue 番号 (GitHub がその PR で閉じると確定したもの。本文の `Closes #N` もここに入る)
@@ -112,7 +118,7 @@ allowed-tools: "Bash(bash ${CLAUDE_PLUGIN_ROOT}/scripts/rs-inflight.sh:*), Bash(
 
 ## 落とし穴
 
-- **外し忘れると候補が枯れる**。手順 3 で「着手印は付いているが、対応する open PR も worktree も稼働セッションも無い」Issue を見つけたら、外し忘れの可能性としてユーザーに報告する (勝手に外さない — 中断中の作業かもしれない)
+- **外し忘れると候補が枯れる**。`rs-work-queue.sh` の `dropped` 行 (着手印は付いているが、open PR も番号を含む worktree・枝も無く、静けさの窓より前から動きが無い) は、外し忘れの可能性としてユーザーに報告する (勝手に外さない — 別マシンで中断中の作業かもしれない)
 - **コメントを残さずにクローズしない**。確認の跡が消えると、同じ事象が再起票されたときにゼロから確かめ直すことになる。手順 6-3 は 6-4 より必ず先
 - **ラベルはリポジトリごと**。初めてそのリポで使うときは手順 5 の `gh label create` が要る。印の名前を変えたいときは手順書でなく `.github/work-queue.json` を変える (このスキル・`rs-inflight.sh`・`plan-pass` フックが同じ宣言を読む)
 - `rs-inflight.sh` は収集専用で判定をしない。**除外の判断はこのスキル側の仕事**で、根拠 (どの PR のどのファイルと重なったか) を必ず言葉にする
