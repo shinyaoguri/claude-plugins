@@ -40,7 +40,8 @@ allowed-tools: "Bash(bash ${CLAUDE_PLUGIN_ROOT}/scripts/rs-inflight.sh:*), Bash(
    判定が無ければ、`gh issue list --state open --json number,title,labels,url --limit 50` を引く。どちらの場合も、次を落とす:
 
    - `kind: "issue"` で返ってきたもの (着手印が付いている = 他セッションが持っている)
-   - in-flight PR (`kind: "pr"`) がタイトル・本文で参照している Issue 番号
+   - in-flight PR (`kind: "pr"`) の `closes` にある Issue 番号 (GitHub がその PR で閉じると確定したもの。本文の `Closes #N` もここに入る)
+   - in-flight PR の `mentions` にある Issue 番号のうち、その PR のタイトル・ブランチ名から同じ作業と読めるもの (`mentions` は「関連: #N」のような言及も含むので、機械的には落とさない)
 
    残った候補は**順位を付けて手元に残す**。手順 6 で空振りしたときここへ戻るので、1 本目を選んだ時点で捨てない。
 
