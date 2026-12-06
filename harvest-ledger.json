@@ -54,6 +54,12 @@
       "verdict": "pending",
       "ref": "#234",
       "note": "mokume と dropcaster にコピーがあり分岐している。gyazo-capture と役目が重なる (#205)"
+    },
+    {
+      "subject": "script:ready-queue",
+      "verdict": "plugin",
+      "ref": "#242",
+      "note": "mokume-metal/mokume の scripts/ready-queue.sh のうち、どのリポでも成り立つ部分を repo-standards の rs-work-queue.sh へ取り込んだ (印 2 つでの ready / busy / dropped、closingIssuesReferences と Refs / Part of での紐づけ、worktree・枝の名前の照合、静けさの窓)。Issue Type・stock・decide・sub-issue の根と家族・bot の手の判定・GraphQL は mokume 固有として取り込まず、mokume は自分の ready-queue.sh を使い続ける (next-task はリポ自身の判定を優先する)"
     }
   ]
 }
