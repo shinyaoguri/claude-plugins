@@ -20,5 +20,5 @@
   3. **個人標準 `scheduled-freshness` の判定 (builtin `scheduled_workflow_exists`) は、schedule を持つ workflow ごとに対策 (enable API / `gh workflow enable` / gh-workflow-keepalive) を持つかを見る**。自動無効化は workflow 単位で起きるので、1 本だけ対策しても他は止まる。private リポは自動無効化の対象外なので求めない。可視性を引けないときは public として扱う (対策は private でも害が無い)
 
 - **影響**:
-  - 1 が効かないと分かったときに気付く経路は、まだこの ADR の外にある。止まった workflow の状態 (`disabled_inactivity`) を監査や週次で拾う閉じる輪 ([0028](0028-detection-needs-closure.md)) は、別の Issue で扱う。munbyn-itpp068-macos に 1 を入れれば、最終 push から 60 日を過ぎても run が続くかで効き目を確かめられる
+  - 1 が効かないと分かったときに気付く経路は、まだこの ADR の外にある。止まった workflow の状態 (`disabled_inactivity`) を監査や週次で拾う閉じる輪 ([0028](0028-detection-needs-closure.md)) は [#247](https://github.com/shinyaoguri/claude-plugins/issues/247) で扱う。munbyn-itpp068-macos に 1 を入れれば、最終 push から 60 日を過ぎても run が続くかで効き目を確かめられる
   - 既存の各リポの schedule workflow は、次の repo-audit で `scheduled-freshness` が warn になる。修正は手本どおりのステップを足すだけで済む
