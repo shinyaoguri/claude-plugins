@@ -220,12 +220,25 @@ builtin_pr_title_lint_configured() {
   fi
 }
 
-# 週次・月次で上流や依存のドリフトを拾う仕組み (schedule トリガ) があるか
+# 週次・月次で上流や依存のドリフトを拾う仕組み (schedule トリガ) があり、止まらずに回り続けるか。
+# public リポは 60 日活動が無いと schedule の workflow が disabled_inactivity で止まり、
+# 止まった workflow は自分では戻れない。schedule を持つ workflow ごとに、自分を enable し直す
+# 対策 (enable API / gh workflow enable / gh-workflow-keepalive) を持つかを見る (ADR 0035)。
+# 自動無効化は public だけの仕様なので private は見ない。可視性を引けないときは public 扱い
+# (対策は private でも害が無く、見逃すほうが高くつく)
 builtin_scheduled_workflow_exists() {
-  local files
+  local files scheduled f missing=""
   files=$(workflow_files)
   [ -n "$files" ] || { echo "blocked:CI workflow がまだ無い (ci-workflow-exists 待ち)"; return; }
-  grep -qhE '^\s*schedule:' $files && echo ok || echo fail
+  scheduled=$(grep -lE '^\s*schedule:' $files)
+  [ -n "$scheduled" ] || { echo fail; return; }
+  [ "$visibility" = private ] && { echo "ok:private リポは無活動による自動無効化の対象外"; return; }
+  for f in $scheduled; do
+    grep -qE '(actions/workflows/.*/enable|gh workflow enable|gh-workflow-keepalive)' "$f" \
+      || missing="$missing $f"
+  done
+  [ -z "$missing" ] && { echo ok; return; }
+  echo "fail:schedule を持つが、無活動による自動無効化 (60 日) への対策が無い:$missing"
 }
 
 # 秘密ファイルが追跡対象に入っていないか。履歴の書き換えは不可逆なので検出のみ

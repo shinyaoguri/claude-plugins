@@ -25,6 +25,7 @@
 | [0028](0028-detection-needs-closure.md) | 検知の層は「閉じる輪」を持つものだけを置く |
 | [0029](0029-measure-what-the-standard-installs.md) | 標準の有用性は「設置させたものが使われているか」で測り、180 日の期限で再測定を強制する |
 | [0034](0034-harvest-from-working-repos.md) | 開発中のリポで育った知見は、読んだ位置を台帳に持って週次で遅れを検知し、台帳を進める PR で取り込む |
+| [0035](0035-scheduled-workflow-keepalive.md) | schedule の workflow は、末尾で自分自身を enable し直して無活動による自動無効化を防ぐ |
 
 ### repo-standards プラグインの設計記録 (現行)
 

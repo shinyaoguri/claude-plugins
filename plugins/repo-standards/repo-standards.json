@@ -164,7 +164,7 @@
       "layer": "repo",
       "level": "recommended",
       "check": { "type": "builtin", "name": "scheduled_workflow_exists" },
-      "why": "参照先・依存・リンクのドリフトは PR CI では捉えられず、定期実行でしか拾えない",
+      "why": "参照先・依存・リンクのドリフトは PR CI では捉えられず、定期実行でしか拾えない。public リポは 60 日活動が無いと schedule が自動で無効化され (disabled_inactivity)、黙って止まる",
       "evidence": {
         "kind": "observation",
         "measured_at": "2026-09-22",
@@ -172,7 +172,7 @@
         "result": "schedule の run がある 16 リポ中 13 リポは直近が success。3 リポは赤のまま"
       },
       "cadence": "bootstrap",
-      "fix": "schedule トリガの workflow を追加し、検知結果を Issue に起票する (claude-plugins の freshness.yml が手本)",
+      "fix": "schedule トリガの workflow を追加し、検知結果を Issue に起票する。無活動による自動無効化への対策として、末尾に if: always() で自分自身の enable API を叩くステップを置き、permissions に actions: write を足す (claude-plugins の freshness.yml が手本。ADR 0035)",
       "fix_kind": "generative"
     },
     {

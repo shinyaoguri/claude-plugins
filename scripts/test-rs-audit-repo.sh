@@ -252,6 +252,25 @@ assert blocked "CI workflow が無ければ PR タイトル lint は判定でき
 check_id=scheduled-freshness
 assert blocked "CI workflow が無ければ定期実行は判定できない" true
 
+# 以下は remote が無く可視性を引けない = public 扱い (無活動による自動無効化の対象として見る)
+wf_sched='mkdir -p .github/workflows && printf "on:\n  schedule:\n    - cron: x\n" > .github/workflows/f.yml'
+wf_keep='echo "      - run: gh api -X PUT repos/\$R/actions/workflows/\$W/enable" >> .github/workflows/f.yml'
+
+assert warn "CI はあるが schedule が無い" \
+  bash -c 'mkdir -p .github/workflows && echo "on: push" > .github/workflows/ci.yml'
+
+# この PR で塞いだ穴: schedule があっても 60 日活動が無いと止まる (disabled_inactivity)
+assert warn "schedule はあるが自動無効化への対策が無い" bash -c "$wf_sched"
+
+assert ok "schedule + enable API で自分を有効にし直す" bash -c "$wf_sched && $wf_keep"
+
+assert ok "schedule + gh-workflow-keepalive" \
+  bash -c "$wf_sched"' && echo "      - uses: liskin/gh-workflow-keepalive@v1" >> .github/workflows/f.yml'
+
+# 境界: 自動無効化は workflow ごとに起きる。1 本だけ対策しても他の schedule は止まる
+assert warn "schedule が 2 本で片方だけ対策済み" \
+  bash -c "$wf_sched && $wf_keep"' && printf "on:\n  schedule:\n    - cron: y\n" > .github/workflows/g.yml'
+
 check_id=gitignore-covers-env
 assert blocked ".gitignore が無い → gitignore-exists 待ち" true
 
@@ -369,7 +388,7 @@ cat > "$vis_bin/gh" <<'EOF'
 #!/usr/bin/env bash
 case "$1" in
   auth) [ "${RS_TEST_GH:-}" = unauth ] && exit 1; exit 0 ;;
-  repo) [ "${RS_TEST_GH:-}" = public ] || exit 1; echo false; exit 0 ;;
+  repo) case "${RS_TEST_GH:-}" in public) echo false ;; private) echo true ;; *) exit 1 ;; esac; exit 0 ;;
 esac
 exit 1
 EOF
@@ -416,6 +435,20 @@ if [ "$(jq -r .status <<<"$line")" = warn ]; then
   echo "  [ok]   可視性が引ければ判定に進む (public リポで LICENSE 無し → warn)"
 else
   echo "  [FAIL] 可視性が引けたケース → 期待 warn / 実際 $(jq -r .status <<<"$line")"
+  failures=$((failures + 1))
+fi
+
+# 自動無効化は public だけの仕様。private で対策を求めると、要らない権限 (actions: write) を足させる
+line=$( dir="$tmp/vis-private"; mkdir -p "$dir"
+  ( cd "$dir" && git init -q -b main && git commit -q --allow-empty -m init &&
+    git remote add origin https://github.com/x/y.git && mkdir -p .github/workflows &&
+    printf "on:\n  schedule:\n    - cron: x\n" > .github/workflows/f.yml ) >/dev/null 2>&1
+  ( cd "$dir" && PATH="$vis_bin:$PATH" RS_TEST_GH=private REPO_STANDARDS_JSON="$manifest" \
+      bash "$target" | jq -r 'select(.id == "scheduled-freshness") | .status' ) )
+if [ "$line" = ok ]; then
+  echo "  [ok]   private リポの schedule は自動無効化への対策を求めない → ok"
+else
+  echo "  [FAIL] private リポの schedule → 期待 ok / 実際 $line"
   failures=$((failures + 1))
 fi
 
