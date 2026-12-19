@@ -98,7 +98,7 @@ claude-plugins/
 ├── docs/decisions/          # 設計判断の記録 (軽量 ADR)
 ├── upstream-refs.json       # プラグインが参照する上流パスのマニフェスト
 ├── harvest-ledger.json      # 開発中のリポからの取り込み台帳 (どこまで読んだか。ADR 0034)
-├── CLAUDE.md                # 開発規約 (Claude Code 向け)
+├── AGENTS.md                # 開発規約 (CLAUDE.md はこれを取り込むだけ)
 └── README.md
 ```
 
@@ -125,11 +125,11 @@ claude-plugins/
    }
    ```
 
-4. main へマージすると、各環境では `/plugin marketplace update shinyaoguri` (または自動更新) で反映される。**反映されるのは plugin.json の version が bump されたときだけ** (バージョン規約は [CLAUDE.md](CLAUDE.md) 参照)
+4. main へマージすると、各環境では `/plugin marketplace update shinyaoguri` (または自動更新) で反映される。**反映されるのは plugin.json の version が bump されたときだけ** (バージョン規約は [AGENTS.md](AGENTS.md) 参照)
 
 ## 運用 (陳腐化防止)
 
-陳腐化を防ぐ層 (PR CI / 週次 freshness / Dependabot / 180 日ごとの利用実績の再測定) の一覧と正本は [CLAUDE.md の「陳腐化防止の仕組み」](CLAUDE.md#陳腐化防止の仕組み) にある。何を層として置くかの基準は [ADR 0028](docs/decisions/0028-detection-needs-closure.md) (検知したものが必ず閉じる輪を持つこと)。
+陳腐化を防ぐ層 (PR CI / 週次 freshness / Dependabot / 180 日ごとの利用実績の再測定) の一覧と正本は [AGENTS.md の「陳腐化防止の仕組み」](AGENTS.md#陳腐化防止の仕組み) にある。何を層として置くかの基準は [ADR 0028](docs/decisions/0028-detection-needs-closure.md) (検知したものが必ず閉じる輪を持つこと)。
 
 開発中のリポ (mokume など) で育った知見は、[harvest-ledger.json](harvest-ledger.json) にどこまで読んだかを持ち、週次で遅れを検知して `.claude/skills/harvest/` で取り込む ([ADR 0034](docs/decisions/0034-harvest-from-working-repos.md))。
 

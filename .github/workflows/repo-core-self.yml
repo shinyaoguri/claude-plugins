@@ -1,0 +1,22 @@
+# このリポ自身に核の検査を当てる。ほかのリポは plugins/repo-standards/core/repo-core.yml を使う
+name: repo-core-self
+
+on:
+  pull_request:
+    # edited / labeled: タイトル・本文・ラベルを直したら、自動で検査し直す
+    types: [opened, synchronize, reopened, edited, labeled, unlabeled]
+
+concurrency:
+  group: repo-core-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+  issues: read
+  pull-requests: read
+
+jobs:
+  repo-core:
+    uses: ./.github/workflows/repo-core.yml
+    with:
+      require-issue: true

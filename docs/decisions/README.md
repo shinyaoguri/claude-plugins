@@ -58,6 +58,6 @@
 | ADR | 何が残り、何がどこへ移ったか |
 |---|---|
 | [0001](0001-thin-router.md) | 「プラグイン = 薄いルーター」は実態でなくなった (→ 0022)。「上流に正典があるものは複製しない」は現行 |
-| [0002](0002-freshness-architecture.md) | 陳腐化防止の層。現行の層の表は [CLAUDE.md](../../CLAUDE.md) が正本。coverage は廃止 (→ 0028) |
+| [0002](0002-freshness-architecture.md) | 陳腐化防止の層。現行の層の表は [AGENTS.md](../../AGENTS.md) が正本。coverage は廃止 (→ 0028) |
 | [0006](0006-repo-standards-source-of-truth.md) | 正本の置き場は 0022 へ。「レポートであってゲートではない」「`rs-` プレフィックス」は現行 |
 | [0007](0007-guardrail-visibility.md) | 可視化レポートは廃止 (→ 0028)。権限側の決定 (`Administration` の剥奪だけ行う) は現行 |
