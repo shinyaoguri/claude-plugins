@@ -8,6 +8,7 @@
 - プラグイン本文に上流リポのパス・ファイル参照を書き足したら [upstream-refs.json](upstream-refs.json) にも追記する (週次 freshness が上流での実在を検査する。追記漏れを PR CI では検出しない — ADR [0028](docs/decisions/0028-detection-needs-closure.md))
 - 公式が非推奨とする構成は使わない (ADR [0004](docs/decisions/0004-deprecation-guard.md)、`scripts/check-deprecated-patterns.sh` が CI で強制)。スラッシュコマンドも `commands/` でなく `skills/<name>/SKILL.md` として作る
 - 汎用スキルは `~/.claude/skills/` でなく **plugin として配る** (ADR [0020](docs/decisions/0020-skills-ship-as-plugins.md))。hooks・agents・scripts を同じ単位に束ねられ、enable/disable と version で伝搬を制御できるのはプラグインだけ
+- 全リポに共通する開発規約の正本は [plugins/repo-standards/core/core.md](plugins/repo-standards/core/core.md)。各リポの `AGENTS.md` には `rs-core-sync.py --write` で写す (ADR [0259](docs/decisions/0259-repo-core.md))。**意味が変わるときだけ直す** — 1 行の手直しでも、全リポに同期の PR が要る
 - プラグインの粒度は **enable/disable と version の単位**で決める (ADR [0009](docs/decisions/0009-plugin-granularity.md))。description の凝集度だけを理由に分割しない (スキルの起動判定は SKILL.md の description のみを見るため、分割しても起動精度は変わらない)
 
 ## 検証
@@ -31,7 +32,7 @@
 
 - 気付き・改善案・迷った判断は作業を止めずに Issue へ。チャットや auto-memory にだけ残すのは禁止 (揮発する)
 - Issue は [.github/ISSUE_TEMPLATE/](.github/ISSUE_TEMPLATE/) の見出し構成に沿って書く (改善提案なら 背景・きっかけ / 提案内容 / 期待効果・放置した場合のリスク)。**`gh issue create` は web のテンプレートを通らないので `--label` を明示的に付ける** — improvement.yml → `improvement` / drift-report.yml → `freshness` / plugin-proposal.yml → `plugin-proposal`
-- 確定した設計判断は docs/decisions/ に ADR として追記する
+- 確定した設計判断は docs/decisions/ に ADR として追記する。番号は、その決定を扱う Issue の番号
 
 ## 陳腐化防止の仕組み
 
