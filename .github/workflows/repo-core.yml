@@ -1,0 +1,54 @@
+# 開発規約の共通の核のうち、PR ごとに機械で見られるもの (ADR 0259)。各リポから呼ぶ。
+# 呼ぶ側のひな形は plugins/repo-standards/core/repo-core.yml。
+#
+# 各リポは @main で呼ぶので、ここの変更は全リポへすぐ効く。**いま通っている PR を落とす変更は、
+# 先に各リポを直してから入れる。**
+#
+# 必須チェックの名前は「<呼ぶ側の job id> / <ここの job id>」= repo-core / check になる。
+# job id を変えると、全リポの必須チェックが報告されなくなって PR が止まる。
+name: repo-core
+
+on:
+  workflow_call:
+    inputs:
+      require-issue:
+        description: PR が Issue を閉じることを求めるか (例外は no-issue ラベルと dependabot)
+        type: boolean
+        default: true
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: 見るファイルだけ取る (ルート直下)
+        uses: actions/checkout@v7
+        with:
+          path: target
+          sparse-checkout: .github
+          persist-credentials: false
+      - name: 検査の道具を取る
+        uses: actions/checkout@v7
+        with:
+          repository: shinyaoguri/claude-plugins
+          # このリポ自身の PR では、その PR が直した道具で見る
+          ref: ${{ github.repository == 'shinyaoguri/claude-plugins' && github.sha || 'main' }}
+          path: tools
+          persist-credentials: false
+      # 1 つ落ちても残りを見る。直すものを 1 回で全部見せる
+      - name: PR タイトルが Conventional Commits 形式か
+        # dependabot は、リポの履歴を見て「Bump ...」の形も使うので見ない
+        if: ${{ github.event.pull_request.user.login != 'dependabot[bot]' }}
+        env:
+          PR_TITLE: ${{ github.event.pull_request.title }}
+        run: ./tools/scripts/check-pr-title.sh
+      - name: PR が Issue を閉じるか
+        if: ${{ !cancelled() && inputs.require-issue }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: ./tools/scripts/check-pr-issue.sh "$PR_NUMBER" "$GITHUB_REPOSITORY"
+      - name: AGENTS.md の核の区間が、手で書き換えられていないか
+        if: ${{ !cancelled() }}
+        working-directory: target
+        run: python3 ../tools/plugins/repo-standards/scripts/rs-core-sync.py --verify
