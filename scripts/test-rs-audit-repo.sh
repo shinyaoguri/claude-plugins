@@ -516,6 +516,37 @@ else
   failures=$((failures + 1))
 fi
 
+# 規約ファイルと共通の核 (ADR 0259)。項目は正本から取り、契約ごと確かめる
+core_ids='["claude-md-exists","core-current","ci-workflow-exists","pr-title-lint"]'
+jq --argjson ids "$core_ids" --slurpfile real "$repo_root/plugins/repo-standards/repo-standards.json" \
+  '.items = ([.items[] | select(.id | IN($ids[]) | not)] + [$real[0].items[] | select(.id | IN($ids[]))])' \
+  "$manifest" > "$manifest.tmp" && mv "$manifest.tmp" "$manifest"
+core_sync="$repo_root/plugins/repo-standards/scripts/rs-core-sync.py"
+core_caller="$repo_root/plugins/repo-standards/core/repo-core.yml"
+
+echo
+echo "規約ファイル:"
+check_id=claude-md-exists
+assert ok "AGENTS.md だけでも規約を持つと認める" bash -c 'echo "# 規約" > AGENTS.md'
+assert ok "CLAUDE.md だけでも認める" bash -c 'echo "# 規約" > CLAUDE.md'
+assert ng "どちらも無い" true
+assert ng "空のファイルは認めない" touch AGENTS.md
+
+echo
+echo "共通の核:"
+check_id=core-current
+assert ok "正本と同じ" bash -c "python3 '$core_sync' --write >/dev/null"
+assert warn "区間が無い" bash -c 'echo "# 規約" > AGENTS.md'
+assert warn "手で書き換えた" bash -c "python3 '$core_sync' --write >/dev/null && sed -i.bak 's/squash merge/merge/' AGENTS.md"
+assert ok "規約の正本をほかのリポに置く" bash -c 'echo "正典は https://github.com/o/p/blob/main/AGENTS.md" > AGENTS.md'
+
+echo
+echo "核の検査 (repo-core.yml) の数え方:"
+check_id=ci-workflow-exists
+assert warn "核の検査だけでは CI があると数えない" bash -c "mkdir -p .github/workflows && cp '$core_caller' .github/workflows/"
+check_id=pr-title-lint
+assert ok "核の検査は PR タイトルを見る" bash -c "mkdir -p .github/workflows && cp '$core_caller' .github/workflows/"
+
 # コミットが 1 件も無いリポは監査でなく雛形生成の段階。全項目を並べても「まだ何も無い」の
 # 言い換えにしかならず、LLM 判定と反証がまるごと空振りするので、ここで打ち切って
 # repo-bootstrap へ渡す。「打ち切る」ことまで固定しないと空振りのコストが戻ってくる

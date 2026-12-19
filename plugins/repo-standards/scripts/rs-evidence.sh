@@ -138,6 +138,13 @@ evidence_docs_images_external() {
   git ls-files | grep -iE '\.(png|jpe?g|gif|webp|svg)$' | head -20 | sed 's/^/  /'
 }
 
+# 共通の核の区間を 1 行に畳む。写しなので、質の判定の材料にも行数にも入れない (ADR 0259)
+without_core() {
+  awk '/^<!-- repo-core:begin/ {print "(共通の核の写し。正本は repo-standards プラグイン。判定の対象外)"; skip=1}
+       !skip {print}
+       /^<!-- repo-core:end -->/ {skip=0}' "$1"
+}
+
 # CLAUDE.md の行頭の @<パス> (Claude Code の取り込み) が指す先を、1 段だけ出す。
 # 本文を AGENTS.md に置き、CLAUDE.md は `@AGENTS.md` の 1 行だけというリポがあり、CLAUDE.md
 # だけを渡すと判定側は空の規約を見ることになる。リポの外 (絶対パス・..・~) は読まない —
@@ -147,12 +154,17 @@ print_claude_md_imports() {
   while IFS= read -r p; do
     case "$p" in /* | "~"* | *..*) continue ;; esac
     [ -f "$p" ] && [ ! -L "$p" ] || continue
-    echo "--- 取り込み先: $p ($(wc -l < "$p" | tr -d ' ') 行、全文は先頭 $MAX_LINES 行) ---"
-    head -"$MAX_LINES" "$p"
+    echo "--- 取り込み先: $p ($(without_core "$p" | wc -l | tr -d ' ') 行、全文は先頭 $MAX_LINES 行) ---"
+    without_core "$p" | head -"$MAX_LINES"
   done < <(sed -nE 's/^@([^[:space:]]+)[[:space:]]*$/\1/p' CLAUDE.md)
 }
 
 evidence_claude_md_quality() {
+  if [ ! -f CLAUDE.md ] && [ -f AGENTS.md ]; then
+    echo "CLAUDE.md は無く、AGENTS.md が規約を持つ: $(without_core AGENTS.md | wc -l | tr -d ' ') 行 (先頭 $MAX_LINES 行)"
+    without_core AGENTS.md | head -"$MAX_LINES"
+    return
+  fi
   [ -f CLAUDE.md ] || { echo "CLAUDE.md が無い (claude-md-exists 側の指摘に委ねる)"; return; }
   echo "CLAUDE.md: $(wc -l < CLAUDE.md | tr -d ' ') 行 / $(wc -c < CLAUDE.md | tr -d ' ') バイト"
   echo "--- 本文 (先頭 $MAX_LINES 行) ---"

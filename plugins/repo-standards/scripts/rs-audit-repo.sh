@@ -3,7 +3,8 @@
 # cwd の git リポジトリを正本 repo-standards.json と突き合わせ、JSON Lines で報告する。
 # 出力契約・正本の解決チェーンは rs-lib.sh 冒頭を参照。
 set -uo pipefail
-. "$(dirname "$0")/rs-lib.sh"
+script_dir=$(cd "$(dirname "$0")" && pwd)
+. "$script_dir/rs-lib.sh"
 
 parse_cadence_arg "$@"
 
@@ -88,9 +89,34 @@ builtin_settings_local_not_committed() {
   fi
 }
 
-# workflow ファイルの一覧 (.yml / .yaml 両対応。片方だけの glob では取りこぼす)
+# そのリポの CI の workflow ファイル (.yml / .yaml 両対応。片方だけの glob では取りこぼす)。
+# 共通の核の検査 (repo-core.yml) は数えない。PR の体裁しか見ないので、数えると、それを置いただけの
+# リポが「CI がある」ことになり、テストの無い状態が隠れる (ADR 0259)
 workflow_files() {
-  find .github/workflows -maxdepth 1 -type f \( -name '*.yml' -o -name '*.yaml' \) 2>/dev/null
+  find .github/workflows -maxdepth 1 -type f \( -name '*.yml' -o -name '*.yaml' \) ! -name repo-core.yml 2>/dev/null
+}
+
+# 規約の本文は AGENTS.md に置く (ADR 0259)。CLAUDE.md だけのリポも、規約を持つことは変わらない
+builtin_agent_rules_exist() {
+  local f
+  for f in AGENTS.md CLAUDE.md; do
+    [ -s "$f" ] && { echo "ok:$f"; return; }
+  done
+  echo fail
+}
+
+builtin_core_current() {
+  local state
+  command -v python3 >/dev/null 2>&1 || { echo "skip:python3 が無い"; return; }
+  state=$(python3 "$script_dir/rs-core-sync.py" 2>/dev/null)
+  case "$state" in
+    current) echo ok ;;
+    reference) echo "ok:規約の正本をほかのリポに置いている" ;;
+    stale) echo "fail:AGENTS.md の核が正本より古い" ;;
+    edited) echo "fail:AGENTS.md の核の区間が手で書き換えられている" ;;
+    broken) echo "fail:AGENTS.md の核の印が揃っていない" ;;
+    *) echo "fail:AGENTS.md に核の区間が無い" ;;
+  esac
 }
 
 builtin_ci_workflow_exists() {
@@ -211,6 +237,8 @@ builtin_tests_run_in_ci() {
 
 builtin_pr_title_lint_configured() {
   local files
+  grep -rqsE '^[[:space:]]+uses: .*\.github/workflows/repo-core\.yml' .github/workflows \
+    && { echo "ok:共通の核の検査 (repo-core.yml)"; return; }
   files=$(workflow_files)
   [ -n "$files" ] || { echo "blocked:CI workflow がまだ無い (ci-workflow-exists 待ち)"; return; }
   if grep -qhiE '(pr-title|pr_title|PR_TITLE|conventional|commitlint|semantic-pull-request)' $files; then

@@ -221,6 +221,15 @@ out=$(run "$dir" --intent)
 grep -q 'IMPORTED-BODY-MARKER' <<<"$out" \
   && ok "--intent にも取り込み先の本文が出る" || fail "--intent に取り込み先が出ていない"
 
+dir=$(mk_repo claude-core bash -c '
+  printf "# 規約\nOWN-RULE\n<!-- repo-core:begin sha256=0 -->\nCORE-BODY\n<!-- repo-core:end -->\nOWN-TAIL\n" > AGENTS.md
+  git add -A && git commit -q -m init') || exit 1
+out=$(run "$dir" claude-md-quality)
+grep -q 'OWN-RULE' <<<"$out" && grep -q 'OWN-TAIL' <<<"$out" \
+  && ok "CLAUDE.md が無ければ AGENTS.md を材料にする" || fail "AGENTS.md が材料に出ていない: $out"
+grep -q 'CORE-BODY' <<<"$out" \
+  && fail "共通の核の写しを、質の判定の材料に入れている" || ok "共通の核の写しは材料に入れない"
+
 echo
 echo "--intent: 設計意図の材料 (項目共通)"
 
