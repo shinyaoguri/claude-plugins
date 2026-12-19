@@ -20,19 +20,21 @@ allowed-tools: "Bash(jq:*), Bash(bash ${CLAUDE_PLUGIN_ROOT}/scripts/rs-audit-git
    正本はプラグイン同梱なので、解決できないのは配布が壊れている状態。`/plugin update repo-standards@shinyaoguri` を案内して終了する
 
    種別は生成物の中身 (`.gitignore` の書き方・テストディレクトリの命名・CI の検証コマンド) を決めるために使う。**どの項目を生成するかは種別で変わらない** — 標準の項目はすべての種別に当たる (ADR 0023)
-2. `cadence: bootstrap` の項目 (設置すれば終わるもの。雛形生成が担当する側) を level 順に列挙し、生成するファイル一覧 (`.gitignore`・README.md・CLAUDE.md・CI・テンプレート等) を提示して確認を取る:
+2. `cadence: bootstrap` の項目 (設置すれば終わるもの。雛形生成が担当する側) を level 順に列挙し、生成するファイル一覧 (`.gitignore`・README.md・AGENTS.md・CI・テンプレート等) を提示して確認を取る:
 
    ```bash
    jq -r '.items[] | select(.cadence == "bootstrap") | [.level, .id, .fix // ""] | @tsv' ${CLAUDE_PLUGIN_ROOT}/repo-standards.json
    ```
 
-   **生成に要る材料もこのとき 1 回でまとめて聞く** — リポの目的 (README の 1 行)、検証コマンド (CLAUDE.md と CI に載る)、LICENSE (既定は MIT)。marker ファイルすら無い段階なのでリポから読めるものはほぼ無く、聞かずに書くと見出しだけの雛形になる。答えが得られなかった項目は生成せず、後から /repo-audit-fix で埋める
+   **生成に要る材料もこのとき 1 回でまとめて聞く** — リポの目的 (README の 1 行)、検証コマンド (AGENTS.md と CI に載る)、LICENSE (既定は MIT)。marker ファイルすら無い段階なのでリポから読めるものはほぼ無く、聞かずに書くと見出しだけの雛形になる。答えが得られなかった項目は生成せず、後から /repo-audit-fix で埋める
 
 3. `git init` (default branch は main。**既に init 済みなら飛ばす**) → 各項目の `fix` の方針に沿ってファイルを生成 → 初回コミット。新規リポなのでこの初回コミットだけ main 直コミットでよい
 
    - **既にある未追跡ファイルは上書きしない** — 生成対象と同名のファイルがあれば、その中身を材料として足りない節を書き足す
+   - **規約ファイルは、リポ固有の文脈を `AGENTS.md` に書いてから核を足す** — `python3 ${CLAUDE_PLUGIN_ROOT}/scripts/rs-core-sync.py --write` が共通の核を `AGENTS.md` へ入れ、`CLAUDE.md` (`@AGENTS.md` の 1 行) を作る。核の中身は書き写さない
+   - **核の検査は `${CLAUDE_PLUGIN_ROOT}/core/repo-core.yml` を `.github/workflows/` へ写す** — Issue を必須にしないリポだけ `require-issue: false` に変える。これは PR の体裁しか見ないので、テストを回す CI は別に作る
    - **ディレクトリだけ作らない** — git は空ディレクトリを追跡しないので、`docs/decisions/` やテストディレクトリは中身と一緒に作る (でないと初回コミットに乗らず、直後の確認で未整備のまま出る)
-4. ユーザーが望めば `gh repo create` + push し、`bash ${CLAUDE_PLUGIN_ROOT}/scripts/rs-audit-github.sh` の NG 項目の fix コマンドを提示 → 承認後に適用する
+4. ユーザーが望めば `gh repo create` + push し、`bash ${CLAUDE_PLUGIN_ROOT}/scripts/rs-audit-github.sh` の NG 項目の fix コマンドを提示 → 承認後に適用する。マージ設定・main の保護・必須チェック・ラベルは `bash ${CLAUDE_PLUGIN_ROOT}/scripts/rs-core-apply.sh <owner/repo> --check <テストの CI ジョブ名>` でまとめて当たる (付けなければ不足の表示だけ。承認後に `--apply`)
 5. 仕上げに簡易監査で green を確認する (判定ロジックをここに複製しない):
 
    ```bash
@@ -46,6 +48,6 @@ allowed-tools: "Bash(jq:*), Bash(bash ${CLAUDE_PLUGIN_ROOT}/scripts/rs-audit-git
 ## 詳細の在処
 
 - チェックリストの正本と各項目の生成方針 (`fix`): `${CLAUDE_PLUGIN_ROOT}/repo-standards.json` (プラグイン同梱。ADR 0022)
-- CLAUDE.md に書くべき内容の判断基準: 正本の `claude-md-quality` 項目の prompt
+- 規約ファイルに書くべき内容の判断基準: 正本の `claude-md-quality` 項目の prompt
 
 このスキル自体の不具合・使いにくさに気付いたら、report-issue スキルで shinyaoguri/claude-plugins へ気軽に起票する。

@@ -71,6 +71,9 @@
             },
             {
               "context": "pr-policy"
+            },
+            {
+              "context": "repo-core / check"
             }
           ]
         }

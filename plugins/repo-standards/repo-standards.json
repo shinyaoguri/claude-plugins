@@ -27,19 +27,30 @@
       "id": "claude-md-exists",
       "layer": "repo",
       "level": "required",
-      "check": { "type": "file_exists", "path": "CLAUDE.md" },
-      "why": "プロジェクト固有規約の正本は各リポの CLAUDE.md (グローバル CLAUDE.md の建付け)",
+      "check": { "type": "builtin", "name": "agent_rules_exist" },
+      "why": "プロジェクト固有規約の正本は各リポの規約ファイル (本文は AGENTS.md に置き、CLAUDE.md は取り込むだけにする。ADR 0259)",
       "evidence": { "kind": "principle" },
       "cadence": "bootstrap",
-      "fix": "リポ固有の文脈 (コマンド・構成・非自明な注意) だけを書いた CLAUDE.md を作成する",
+      "fix": "リポ固有の文脈 (コマンド・構成・非自明な注意) だけを書いた AGENTS.md と、@AGENTS.md の 1 行の CLAUDE.md を作成する",
       "fix_kind": "generative"
+    },
+    {
+      "id": "core-current",
+      "layer": "repo",
+      "level": "recommended",
+      "check": { "type": "builtin", "name": "core_current" },
+      "why": "開発規約の共通の核は、Codex とクラウドのセッションにも届くように各リポの AGENTS.md に写しを置く。写しが無い・古いと、環境によって違う規約で作業することになる (ADR 0259)",
+      "evidence": { "kind": "principle" },
+      "cadence": "drift",
+      "fix": "repo-standards プラグインの scripts/rs-core-sync.py --write で合わせる (区間の外は変わらない)",
+      "fix_kind": "deterministic"
     },
     {
       "id": "gitignore-covers-env",
       "layer": "repo",
       "level": "recommended",
       "check": { "type": "builtin", "name": "gitignore_covers_env" },
-      "why": "秘密情報の置き場は gitignore 済みの .env などに限る (グローバル CLAUDE.md)",
+      "why": "秘密情報の置き場は gitignore 済みの .env などに限る (グローバル規約)",
       "evidence": { "kind": "principle" },
       "cadence": "bootstrap",
       "fix": ".gitignore に .env / .env.* を追記する",
@@ -131,7 +142,7 @@
       "layer": "repo",
       "level": "recommended",
       "check": { "type": "builtin", "name": "test_dir_exists" },
-      "why": "テストは実装 PR に含める規約 (グローバル CLAUDE.md) の受け皿",
+      "why": "テストは実装 PR に含める規約の受け皿",
       "evidence": { "kind": "principle" },
       "cadence": "bootstrap",
       "fix": "kind の慣習に沿ったテストディレクトリ (Tests/ ・tests/ ・spec/ など) を作る",
@@ -303,7 +314,7 @@
         "jq": ".allow_squash_merge and (.allow_merge_commit | not) and (.allow_rebase_merge | not)",
         "expect": "true"
       },
-      "why": "Squash merge 前提 (グローバル CLAUDE.md)",
+      "why": "Squash merge 前提 (共通の核。ADR 0259)",
       "evidence": { "kind": "principle" },
       "cadence": "bootstrap",
       "fix": "gh api -X PATCH repos/{repo} -F allow_squash_merge=true -F allow_merge_commit=false -F allow_rebase_merge=false",
@@ -641,7 +652,7 @@
       "level": "recommended",
       "check": {
         "type": "llm",
-        "prompt": "CLAUDE.md を読み (行頭の @<パス> で取り込んだファイルも CLAUDE.md の一部として読み、行数の目安は合計で見る)、(1) リポ固有の文脈だけか (グローバル CLAUDE.md や一般論の複製が無いか)、(2) 検証コマンドと非自明な注意が書かれているか、(3) 肥大していないか (目安 100 行以内) を判定する"
+        "prompt": "リポの規約ファイル (CLAUDE.md。行頭の @<パス> で取り込んだファイルもその一部として読み、行数の目安は合計で見る。CLAUDE.md が無ければ AGENTS.md) を読む。<!-- repo-core:begin --> から <!-- repo-core:end --> までは全リポ共通の核の写しなので、判定にも行数にも入れない。(1) リポ固有の規約と文脈だけか (個人のグローバル規約や一般論の複製が無いか。開発の進め方をリポ自身の規約として書くのは複製ではない)、(2) 検証コマンドと非自明な注意が書かれているか、(3) 肥大していないか (目安 100 行以内) を判定する"
       },
       "why": "プロジェクト固有規約の正本としての質を保つ (存在チェックだけでは意味的な劣化を検出できない)",
       "evidence": { "kind": "principle" },
