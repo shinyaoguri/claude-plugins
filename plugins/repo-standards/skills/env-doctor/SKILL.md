@@ -28,7 +28,7 @@ allowed-tools: "Bash(bash ${CLAUDE_PLUGIN_ROOT}/scripts/rs-doctor-env.sh:*), Bas
 ## 詳細の在処
 
 - symlink の正しい張り方・配布対象の正本: setup リポの tasks/claude.yml (`claude_config_files`)
-- スキル置き場のルール (汎用 / リポ固有 / 第三者配布の切り分け): setup リポの claude/CLAUDE.md (グローバル CLAUDE.md) のスキル節
+- スキル置き場のルール (汎用 / リポ固有 / 第三者配布の切り分け): claude-plugins の ADR 0020・0021
 - git のグローバル設定 (fetch.prune・gone / gone-clean / stale / stale-clean エイリアスの実体): setup リポの tasks/git.yml
 - 自動モードの設定 (`permissions.defaultMode` / `permissions.ask` / `autoMode.{environment,allow,soft_deny,hard_deny}`) の正本: setup リポの claude/settings.json。組み込みルールの実物は `claude auto-mode defaults`
 - 役目を終えたローカルブランチの自動掃除: `${CLAUDE_PLUGIN_ROOT}/hooks/scripts/stale-branch-sweep.sh` (SessionStart)。止めたいときは `RS_BRANCH_SWEEP=0`
