@@ -48,6 +48,12 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
         run: ./tools/scripts/check-pr-issue.sh "$PR_NUMBER" "$GITHUB_REPOSITORY"
+      - name: Claude の表記が 1 つ以下で、作者と共同作者に Claude がいないか
+        if: ${{ !cancelled() }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: ./tools/scripts/check-pr-attribution.sh "$PR_NUMBER" "$GITHUB_REPOSITORY"
       - name: AGENTS.md の核の区間が、手で書き換えられていないか
         if: ${{ !cancelled() }}
         working-directory: target
