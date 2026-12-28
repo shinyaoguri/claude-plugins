@@ -27,6 +27,7 @@
 | [0034](0034-harvest-from-working-repos.md) | 開発中のリポで育った知見は、読んだ位置を台帳に持って週次で遅れを検知し、台帳を進める PR で取り込む |
 | [0035](0035-scheduled-workflow-keepalive.md) | schedule の workflow は、末尾で自分自身を enable し直して無活動による自動無効化を防ぐ |
 | [0259](0259-repo-core.md) | 開発規約の共通の核は、各リポの AGENTS.md に写しを置き、手で書き換えたかどうかを機械で見る |
+| [0269](0269-claude-attribution.md) | Claude の表記は投稿ごとに 1 つだけにし、コミットの作者とコントリビュータに出さない |
 
 ### repo-standards プラグインの設計記録 (現行)
 
